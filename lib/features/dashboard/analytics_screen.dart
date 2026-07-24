@@ -32,7 +32,8 @@ final analyticsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
     totalMaterialCost += device.materialCost;
     totalTestsCount += device.testsCount;
 
-    deviceTypes[device.type] = (deviceTypes[device.type] ?? 0) + 1;
+    final dType = device.type.trim();
+    deviceTypes[dType] = (deviceTypes[dType] ?? 0) + 1;
 
     if (device.lab.value != null) {
       final loc = device.lab.value!.location;

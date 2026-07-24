@@ -5,6 +5,7 @@ import 'package:isar/isar.dart';
 
 import '../../../core/models/device.dart';
 import '../../../core/models/maintenance_log.dart';
+import '../../../core/models/phone_record.dart';
 import '../../../core/models/photo_record.dart';
 import '../../../core/models/lab.dart';
 import '../../../core/providers/db_provider.dart';
@@ -29,6 +30,22 @@ class DeviceRepository {
       await isar.devices.put(device);
       device.lab.value = lab;
       await device.lab.save();
+
+      if (device.phoneNumber.isNotEmpty) {
+        var existingRecord = await isar.phoneRecords.filter().phoneNumberEqualTo(device.phoneNumber).findFirst();
+        if (existingRecord != null) {
+          existingRecord.labName = lab.name;
+          existingRecord.province = lab.location;
+          await isar.phoneRecords.put(existingRecord);
+        } else {
+          final newRecord = PhoneRecord(
+            labName: lab.name,
+            phoneNumber: device.phoneNumber,
+            province: lab.location,
+          );
+          await isar.phoneRecords.put(newRecord);
+        }
+      }
     });
   }
 
@@ -36,6 +53,23 @@ class DeviceRepository {
     await isar.writeTxn(() async {
       await isar.devices.put(device);
       await device.lab.save();
+
+      if (device.phoneNumber.isNotEmpty && device.lab.value != null) {
+        final lab = device.lab.value!;
+        var existingRecord = await isar.phoneRecords.filter().phoneNumberEqualTo(device.phoneNumber).findFirst();
+        if (existingRecord != null) {
+          existingRecord.labName = lab.name;
+          existingRecord.province = lab.location;
+          await isar.phoneRecords.put(existingRecord);
+        } else {
+          final newRecord = PhoneRecord(
+            labName: lab.name,
+            phoneNumber: device.phoneNumber,
+            province: lab.location,
+          );
+          await isar.phoneRecords.put(newRecord);
+        }
+      }
     });
   }
 
