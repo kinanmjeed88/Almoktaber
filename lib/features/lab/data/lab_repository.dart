@@ -6,6 +6,7 @@ import 'package:isar/isar.dart';
 import '../../../core/models/lab.dart';
 import '../../../core/models/device.dart';
 import '../../../core/models/maintenance_log.dart';
+import '../../../core/models/phone_record.dart';
 import '../../../core/models/photo_record.dart';
 import '../../../core/providers/db_provider.dart';
 
@@ -33,6 +34,25 @@ class LabRepository {
   Future<void> updateLab(Lab lab) async {
     await isar.writeTxn(() async {
       await isar.labs.put(lab);
+
+      final devices = await isar.devices.filter().lab((q) => q.idEqualTo(lab.id)).findAll();
+      for (var device in devices) {
+        if (device.phoneNumber.isNotEmpty) {
+          var existingRecord = await isar.phoneRecords.filter().phoneNumberEqualTo(device.phoneNumber).findFirst();
+          if (existingRecord != null) {
+            existingRecord.labName = lab.name;
+            existingRecord.province = lab.location;
+            await isar.phoneRecords.put(existingRecord);
+          } else {
+            final newRecord = PhoneRecord(
+              labName: lab.name,
+              phoneNumber: device.phoneNumber,
+              province: lab.location,
+            );
+            await isar.phoneRecords.put(newRecord);
+          }
+        }
+      }
     });
   }
 

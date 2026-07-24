@@ -78,79 +78,111 @@ class BackupService {
     final jsonString = await file.readAsString();
     final data = jsonDecode(jsonString) as Map<String, dynamic>;
 
+    final labsData = data['labs'] as List<dynamic>? ?? [];
+    final phoneRecordsData = data["phone_records"] as List<dynamic>? ?? [];
+    final devicesData = data['devices'] as List<dynamic>? ?? [];
+    final logsData = data['logs'] as List<dynamic>? ?? [];
+    final photosData = data['photos'] as List<dynamic>? ?? [];
+
+    final labsToInsert = <Lab>[];
+    final labMap = <int, Lab>{};
+    for (var l in labsData) {
+      final lab = Lab(name: l['name'], location: l['location'])..id = l['id'];
+      labsToInsert.add(lab);
+      labMap[lab.id] = lab;
+    }
+
+    final phoneRecordsToInsert = <PhoneRecord>[];
+    for (var pr in phoneRecordsData) {
+      phoneRecordsToInsert.add(PhoneRecord(
+        labName: pr["labName"],
+        phoneNumber: pr["phoneNumber"],
+        province: pr["province"],
+      ));
+    }
+
+    final devicesToInsert = <Device>[];
+    final deviceMap = <int, Device>{};
+    for (var d in devicesData) {
+      final device = Device(
+        name: d['name'],
+        type: d['type'],
+        quantity: d['quantity'],
+        phoneNumber: d['phoneNumber'],
+        materialCost: (d['materialCost'] as num).toDouble(),
+        testsCount: d['testsCount'],
+        creationDate: DateTime.parse(d['creationDate']),
+        nextMaintenanceDate: DateTime.parse(d['nextMaintenanceDate']),
+        notes: d['notes'],
+      )..id = d['id'];
+
+      if (d['labId'] != null && labMap.containsKey(d['labId'])) {
+         device.lab.value = labMap[d['labId']];
+      }
+      devicesToInsert.add(device);
+      deviceMap[device.id] = device;
+    }
+
+    final logsToInsert = <MaintenanceLog>[];
+    final logMap = <int, MaintenanceLog>{};
+    for (var l in logsData) {
+      final log = MaintenanceLog(
+        fault: l['fault'],
+        solution: l['solution'],
+        maintenanceDate: DateTime.parse(l['maintenanceDate']),
+      )..id = l['id'];
+
+      if (l['deviceId'] != null && deviceMap.containsKey(l['deviceId'])) {
+        log.device.value = deviceMap[l['deviceId']];
+      }
+      logsToInsert.add(log);
+      logMap[log.id] = log;
+    }
+
+    final photosToInsert = <PhotoRecord>[];
+    for (var p in photosData) {
+      final photo = PhotoRecord(
+        imagePath: p['imagePath'],
+        note: p['note'],
+      )..id = p['id'];
+
+      if (p['deviceId'] != null && deviceMap.containsKey(p['deviceId'])) {
+         photo.device.value = deviceMap[p['deviceId']];
+      }
+      if (p['logId'] != null && logMap.containsKey(p['logId'])) {
+         photo.maintenanceLog.value = logMap[p['logId']];
+      }
+      photosToInsert.add(photo);
+    }
+
     await isar.writeTxn(() async {
       await isar.clear();
 
-      final labsData = data['labs'] as List<dynamic>? ?? [];
-      final labMap = <int, Lab>{};
-      for (var l in labsData) {
-        final lab = Lab(name: l['name'], location: l['location'])..id = l['id'];
-        labMap[lab.id] = lab;
-        await isar.labs.put(lab);
-      }
-      final phoneRecordsData = data["phone_records"] as List<dynamic>? ?? [];
-      for (var pr in phoneRecordsData) {
-        final phoneRecord = PhoneRecord(
-          labName: pr["labName"],
-          phoneNumber: pr["phoneNumber"],
-          province: pr["province"],
-        );
-        await isar.phoneRecords.put(phoneRecord);
+      await isar.labs.putAll(labsToInsert);
+      await isar.phoneRecords.putAll(phoneRecordsToInsert);
+      await isar.devices.putAll(devicesToInsert);
+
+      for (var device in devicesToInsert) {
+        if (device.lab.value != null) {
+          await device.lab.save();
+        }
       }
 
-      final devicesData = data['devices'] as List<dynamic>? ?? [];
-      final deviceMap = <int, Device>{};
-      for (var d in devicesData) {
-        final device = Device(
-          name: d['name'],
-          type: d['type'],
-          quantity: d['quantity'],
-          phoneNumber: d['phoneNumber'],
-          materialCost: d['materialCost'],
-          testsCount: d['testsCount'],
-          creationDate: DateTime.parse(d['creationDate']),
-          nextMaintenanceDate: DateTime.parse(d['nextMaintenanceDate']),
-          notes: d['notes'],
-        )..id = d['id'];
-        if (d['labId'] != null && labMap.containsKey(d['labId'])) {
-           device.lab.value = labMap[d['labId']];
+      await isar.maintenanceLogs.putAll(logsToInsert);
+      for (var log in logsToInsert) {
+        if (log.device.value != null) {
+          await log.device.save();
         }
-        deviceMap[device.id] = device;
-        await isar.devices.put(device);
-        if (device.lab.value != null) await device.lab.save();
       }
 
-      final logsData = data['logs'] as List<dynamic>? ?? [];
-      final logMap = <int, MaintenanceLog>{};
-      for (var l in logsData) {
-        final log = MaintenanceLog(
-          fault: l['fault'],
-          solution: l['solution'],
-          maintenanceDate: DateTime.parse(l['maintenanceDate']),
-        )..id = l['id'];
-        if (l['deviceId'] != null && deviceMap.containsKey(l['deviceId'])) {
-          log.device.value = deviceMap[l['deviceId']];
+      await isar.photoRecords.putAll(photosToInsert);
+      for (var photo in photosToInsert) {
+        if (photo.device.value != null) {
+          await photo.device.save();
         }
-        logMap[log.id] = log;
-        await isar.maintenanceLogs.put(log);
-        if (log.device.value != null) await log.device.save();
-      }
-
-      final photosData = data['photos'] as List<dynamic>? ?? [];
-      for (var p in photosData) {
-        final photo = PhotoRecord(
-          imagePath: p['imagePath'],
-          note: p['note'],
-        )..id = p['id'];
-        if (p['deviceId'] != null && deviceMap.containsKey(p['deviceId'])) {
-           photo.device.value = deviceMap[p['deviceId']];
+        if (photo.maintenanceLog.value != null) {
+          await photo.maintenanceLog.save();
         }
-        if (p['logId'] != null && logMap.containsKey(p['logId'])) {
-           photo.maintenanceLog.value = logMap[p['logId']];
-        }
-        await isar.photoRecords.put(photo);
-        if (photo.device.value != null) await photo.device.save();
-        if (photo.maintenanceLog.value != null) await photo.maintenanceLog.save();
       }
     });
   }
