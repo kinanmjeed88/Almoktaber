@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../lab/presentation/labs_screen.dart';
+import '../lab/data/lab_repository.dart';
 import 'analytics_screen.dart';
 import '../../core/theme/glassmorphism.dart';
 import '../../core/services/notification_service.dart';
@@ -60,6 +61,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 if (result != null && result.files.single.path != null) {
                   final isar = ref.read(isarProvider);
                   await BackupService(isar).importData(result.files.single.path!);
+
+                  ref.invalidate(labsProvider);
+                  ref.invalidate(analyticsProvider);
+                  ref.invalidate(phoneRecordsProvider);
 
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت استعادة البيانات بنجاح')));

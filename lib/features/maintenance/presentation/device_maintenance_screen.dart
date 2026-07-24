@@ -16,6 +16,8 @@ import '../../device/data/device_repository.dart';
 import '../../photo/data/photo_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 
+final maintenanceSearchQueryProvider = StateProvider.family<String, int>((ref, deviceId) => '');
+
 class DeviceMaintenanceScreen extends ConsumerStatefulWidget {
   final Device device;
 
@@ -78,6 +80,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
   void _showAddMaintenanceDialog({MaintenanceLog? log}) {
     final faultController = TextEditingController(text: log?.fault ?? '');
     final solutionController = TextEditingController(text: log?.solution ?? '');
+    DateTime selectedDate = log?.maintenanceDate ?? DateTime.now();
     File? selectedImage;
     PhotoRecord? existingPhoto;
     bool isInit = true;
@@ -107,6 +110,26 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
               TextField(controller: faultController, decoration: const InputDecoration(labelText: 'العطل')),
               TextField(controller: solutionController, decoration: const InputDecoration(labelText: 'الحل المتبع')),
               const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('تاريخ الصيانة'),
+                subtitle: Text(selectedDate.toLocal().toString().split(' ')[0]),
+                trailing: const Icon(Icons.calendar_today),
+                onTap: () async {
+                  final DateTime? picked = await showDatePicker(
+                    context: context,
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2100),
+                  );
+                  if (picked != null && picked != selectedDate) {
+                    setState(() {
+                      selectedDate = picked;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
               if (selectedImage != null)
                 Image.file(selectedImage!, height: 100, fit: BoxFit.cover),
               TextButton.icon(
@@ -134,13 +157,14 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                   if (log != null) {
                     log.fault = faultController.text;
                     log.solution = solutionController.text;
+                    log.maintenanceDate = selectedDate;
                     await ref.read(maintenanceRepositoryProvider).updateLog(log);
                     targetLog = log;
                   } else {
                     final newLog = MaintenanceLog(
                       fault: faultController.text,
                       solution: solutionController.text,
-                      maintenanceDate: DateTime.now(),
+                      maintenanceDate: selectedDate,
                     );
                     await ref.read(maintenanceRepositoryProvider).addLog(newLog, widget.device);
                     targetLog = newLog;
@@ -177,7 +201,10 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                   );
 
                   ref.invalidate(maintenanceLogsByDeviceProvider(widget.device.id));
-                  ref.invalidate(devicesByLabProvider(widget.device.lab.value!.id));
+                  ref.invalidate(photosByDeviceProvider(widget.device.id));
+                  if (widget.device.lab.value != null) {
+                    ref.invalidate(devicesByLabProvider(widget.device.lab.value!.id));
+                  }
                   ref.invalidate(analyticsProvider);
 
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
@@ -204,6 +231,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
   Widget build(BuildContext context) {
     final logsAsync = ref.watch(maintenanceLogsByDeviceProvider(widget.device.id));
     final photosAsync = ref.watch(photosByDeviceProvider(widget.device.id));
+    final searchQuery = ref.watch(maintenanceSearchQueryProvider(widget.device.id));
 
     return Scaffold(
       appBar: AppBar(
@@ -220,6 +248,22 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
         ),
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: GlassMorphism(
+                child: TextField(
+                  onChanged: (value) => ref.read(maintenanceSearchQueryProvider(widget.device.id).notifier).state = value,
+                  decoration: InputDecoration(
+                    hintText: 'البحث عن عطل أو إجراء...',
+                    prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurface),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+                  ),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                ),
+              ),
+            ),
             // Photos Section
             Container(
               height: 150,
@@ -273,14 +317,20 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
             Expanded(
               child: logsAsync.when(
                 data: (logs) {
-                  if (logs.isEmpty) {
+                  final filteredLogs = logs.where((log) {
+                    final query = searchQuery.toLowerCase();
+                    return log.fault.toLowerCase().contains(query) ||
+                           log.solution.toLowerCase().contains(query);
+                  }).toList();
+
+                  if (filteredLogs.isEmpty) {
                     return const Center(child: Text('لا توجد سجلات صيانة سابقة', style: TextStyle(fontSize: 16)));
                   }
                   return ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: logs.length,
+                    itemCount: filteredLogs.length,
                     itemBuilder: (context, index) {
-                      final log = logs[index];
+                      final log = filteredLogs[index];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12.0),
                         child: GlassMorphism(

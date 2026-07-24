@@ -96,48 +96,60 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Consumer(
-                                        builder: (context, ref, _) {
-                                          final photosAsync = ref.watch(photosByDeviceProvider(device.id));
-                                          return photosAsync.when(
-                                            data: (photos) {
-                                              if (photos.isNotEmpty) {
-                                                return GestureDetector(
-                                                  onTap: () {
-                                                    Navigator.push(
-                                                      context,
-                                                      MaterialPageRoute(
-                                                        builder: (context) => FullScreenImageViewer(
-                                                          imagePath: photos.first.imagePath,
-                                                          note: photos.first.note,
-                                                        ),
+                                      Row(
+                                        children: [
+                                          Consumer(
+                                            builder: (context, ref, _) {
+                                              final photosAsync = ref.watch(photosByDeviceProvider(device.id));
+                                              return photosAsync.when(
+                                                data: (photos) {
+                                                  if (photos.isNotEmpty) {
+                                                    return GestureDetector(
+                                                      onTap: () {
+                                                        Navigator.push(
+                                                          context,
+                                                          MaterialPageRoute(
+                                                            builder: (context) => FullScreenImageViewer(
+                                                              imagePath: photos.first.imagePath,
+                                                              note: photos.first.note,
+                                                            ),
+                                                          ),
+                                                        );
+                                                      },
+                                                      child: Padding(
+                                                        padding: const EdgeInsets.only(left: 12.0),
+                                                        child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(photos.first.imagePath), width: 50, height: 50, fit: BoxFit.cover)),
                                                       ),
                                                     );
-                                                  },
-                                                  child: Padding(
-                                                    padding: const EdgeInsets.only(left: 12.0),
-                                                    child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(photos.first.imagePath), width: 50, height: 50, fit: BoxFit.cover)),
-                                                  ),
-                                                );
-                                              }
-                                              return const SizedBox.shrink();
+                                                  }
+                                                  return const SizedBox.shrink();
+                                                },
+                                                loading: () => const SizedBox.shrink(),
+                                                error: (e, st) => const SizedBox.shrink(),
+                                              );
                                             },
-                                            loading: () => const SizedBox.shrink(),
-                                            error: (e, st) => const SizedBox.shrink(),
-                                          );
-                                        },
+                                          ),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  device.name,
+                                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text('النوع: ${device.type} | العدد: ${device.quantity}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      Expanded(
-                                        child: Text(
-                                          device.name,
-                                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Theme.of(context).colorScheme.onSurface),
-                                        ),
-                                      ),
+                                      const SizedBox(height: 12),
                                       Row(
-                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                                         children: [
                                           IconButton(
                                             icon: Icon(Icons.settings, color: Theme.of(context).colorScheme.onSurface),
@@ -174,8 +186,6 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 8),
-                                  Text('النوع: ${device.type} | العدد: ${device.quantity}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                                   if (_expandedDeviceId == device.id) ...[
                                     Text('رقم الهاتف: ${device.phoneNumber}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
                                     Text('سعر المواد: ${device.materialCost}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
