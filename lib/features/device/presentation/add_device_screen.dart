@@ -162,6 +162,9 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
         }
 
         ref.invalidate(devicesByLabProvider(widget.lab.id));
+        if (widget.device != null) {
+          ref.invalidate(photosByDeviceProvider(widget.device!.id));
+        }
         ref.invalidate(analyticsProvider);
 
         if (mounted) {

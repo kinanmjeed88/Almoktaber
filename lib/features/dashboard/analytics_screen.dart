@@ -7,19 +7,49 @@ import '../../core/models/maintenance_log.dart';
 import '../../core/providers/db_provider.dart';
 import '../../core/theme/glassmorphism.dart';
 
-final analyticsProvider = FutureProvider<Map<String, int>>((ref) async {
+import 'package:isar/isar.dart';
+
+final analyticsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final isar = ref.watch(isarProvider);
-  final totalLabs = await isar.labs.count();
-  final totalDevices = await isar.devices.count();
+  final labs = await isar.labs.where().findAll();
+  final devices = await isar.devices.where().findAll();
   final totalLogs = await isar.maintenanceLogs.count();
 
-  final avgDevicesPerLab = totalLabs > 0 ? (totalDevices / totalLabs).round() : 0;
+  final totalLabs = labs.length;
+  final totalDevices = devices.length;
+
+  double totalMaterialCost = 0;
+  int totalTestsCount = 0;
+
+  Map<String, Map<String, int>> geoDistribution = {}; // Location -> {labs: count, devices: count}
+  Map<String, int> deviceTypes = {};
+
+  for (var lab in labs) {
+    geoDistribution[lab.location] = {'labs': (geoDistribution[lab.location]?['labs'] ?? 0) + 1, 'devices': 0};
+  }
+
+  for (var device in devices) {
+    totalMaterialCost += device.materialCost;
+    totalTestsCount += device.testsCount;
+
+    deviceTypes[device.type] = (deviceTypes[device.type] ?? 0) + 1;
+
+    if (device.lab.value != null) {
+      final loc = device.lab.value!.location;
+      if (geoDistribution.containsKey(loc)) {
+        geoDistribution[loc]!['devices'] = (geoDistribution[loc]!['devices'] ?? 0) + 1;
+      }
+    }
+  }
 
   return {
     'totalLabs': totalLabs,
     'totalDevices': totalDevices,
     'totalLogs': totalLogs,
-    'avgDevicesPerLab': avgDevicesPerLab,
+    'totalMaterialCost': totalMaterialCost,
+    'totalTestsCount': totalTestsCount,
+    'geoDistribution': geoDistribution,
+    'deviceTypes': deviceTypes,
   };
 });
 
@@ -46,16 +76,77 @@ class AnalyticsScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         child: analyticsAsync.when(
           data: (data) {
-            return GridView.count(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              children: [
-                _buildStatCard(context, 'إجمالي المختبرات', data['totalLabs'] ?? 0, Icons.business),
-                _buildStatCard(context, 'إجمالي الأجهزة', data['totalDevices'] ?? 0, Icons.devices),
-                _buildStatCard(context, 'سجلات الصيانة', data['totalLogs'] ?? 0, Icons.build),
-                _buildStatCard(context, 'متوسط الأجهزة لكل مختبر', data['avgDevicesPerLab'] ?? 0, Icons.analytics),
-              ],
+            final geoDist = data['geoDistribution'] as Map<String, Map<String, int>>;
+            final devTypes = data['deviceTypes'] as Map<String, int>;
+            final totalDevices = data['totalDevices'] as int;
+
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 16,
+                    mainAxisSpacing: 16,
+                    children: [
+                      _buildStatCard(context, 'إجمالي المختبرات', (data['totalLabs'] as int).toString(), Icons.business),
+                      _buildStatCard(context, 'إجمالي الأجهزة', totalDevices.toString(), Icons.devices),
+                      _buildStatCard(context, 'سجلات الصيانة', (data['totalLogs'] as int).toString(), Icons.build),
+                      _buildStatCard(context, 'إجمالي الفحوصات', (data['totalTestsCount'] as int).toString(), Icons.fact_check),
+                      _buildStatCard(context, 'سعر المواد', (data['totalMaterialCost'] as double).toStringAsFixed(2), Icons.attach_money),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const Text('التوزيع الجغرافي', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: GlassMorphism(
+                      child: DataTable(
+                        columns: const [
+                          DataColumn(label: Text('المحافظة')),
+                          DataColumn(label: Text('المختبرات')),
+                          DataColumn(label: Text('الأجهزة')),
+                          DataColumn(label: Text('النسبة')),
+                        ],
+                        rows: geoDist.entries.map((e) {
+                          final labsCount = e.value['labs'] ?? 0;
+                          final devCount = e.value['devices'] ?? 0;
+                          final percent = totalDevices > 0 ? (devCount / totalDevices * 100).toStringAsFixed(1) : '0.0';
+                          return DataRow(cells: [
+                            DataCell(Text(e.key)),
+                            DataCell(Text(labsCount.toString())),
+                            DataCell(Text(devCount.toString())),
+                            DataCell(Text('%$percent')),
+                          ]);
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  const Text('أنواع الأجهزة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: GlassMorphism(
+                      child: DataTable(
+                        columns: const [
+                          DataColumn(label: Text('نوع الجهاز')),
+                          DataColumn(label: Text('العدد الكلي')),
+                        ],
+                        rows: devTypes.entries.map((e) {
+                          return DataRow(cells: [
+                            DataCell(Text(e.key)),
+                            DataCell(Text(e.value.toString())),
+                          ]);
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -65,7 +156,7 @@ class AnalyticsScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatCard(BuildContext context, String title, int value, IconData icon) {
+  Widget _buildStatCard(BuildContext context, String title, String value, IconData icon) {
     return GlassMorphism(
       color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
       child: Column(
