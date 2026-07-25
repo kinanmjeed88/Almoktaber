@@ -14,6 +14,7 @@ import '../../core/providers/db_provider.dart';
 import '../device/data/device_repository.dart';
 import '../photo/data/photo_repository.dart';
 import '../maintenance/data/maintenance_repository.dart';
+import 'maintenance_alerts_card.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -114,7 +115,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           color: Theme.of(context).colorScheme.surface,
         ),
         padding: const EdgeInsets.all(16),
-        child: GridView.count(
+        child: Column(
+          children: [
+            const MaintenanceAlertsCard(),
+            const SizedBox(height: 16),
+            Expanded(
+              child: GridView.count(
           crossAxisCount: 2,
           crossAxisSpacing: 16,
           mainAxisSpacing: 16,
@@ -139,6 +145,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               icon: Icons.contact_phone_rounded,
               color: Theme.of(context).colorScheme.primary,
               screen: const PhoneDirectoryScreen(),
+            ),
+          ],
+        ),
             ),
           ],
         ),

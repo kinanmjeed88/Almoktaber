@@ -9,6 +9,7 @@ import '../../../core/models/phone_record.dart';
 import '../../../core/models/photo_record.dart';
 import '../../../core/models/lab.dart';
 import '../../../core/providers/db_provider.dart';
+import '../../../core/services/notification_service.dart';
 
 final deviceRepositoryProvider = Provider<DeviceRepository>((ref) {
   final isar = ref.watch(isarProvider);
@@ -47,6 +48,12 @@ class DeviceRepository {
         }
       }
     });
+    NotificationService().scheduleMaintenanceNotification(
+      id: device.id,
+      title: device.name,
+      body: 'تذكير: جهاز ${device.name} في مختبر ${lab.name} يحتاج إلى صيانة غداً',
+      scheduledDate: device.nextMaintenanceDate,
+    );
   }
 
   Future<void> addDeviceWithPhoto(Device device, Lab lab, PhotoRecord? photo) async {
@@ -77,6 +84,12 @@ class DeviceRepository {
         await photo.device.save();
       }
     });
+    NotificationService().scheduleMaintenanceNotification(
+      id: device.id,
+      title: device.name,
+      body: 'تذكير: جهاز ${device.name} في مختبر ${lab.name} يحتاج إلى صيانة غداً',
+      scheduledDate: device.nextMaintenanceDate,
+    );
   }
 
   Future<void> updateDevice(Device device) async {
@@ -101,6 +114,12 @@ class DeviceRepository {
         }
       }
     });
+    NotificationService().scheduleMaintenanceNotification(
+      id: device.id,
+      title: device.name,
+      body: 'تذكير: جهاز ${device.name} في مختبر ${device.lab.value?.name ?? ''} يحتاج إلى صيانة غداً',
+      scheduledDate: device.nextMaintenanceDate,
+    );
   }
 
   Future<void> updateDeviceWithPhoto(Device device, PhotoRecord? newPhoto, PhotoRecord? existingPhoto) async {
@@ -138,6 +157,12 @@ class DeviceRepository {
         newPhoto.device.saveSync();
       }
     });
+    NotificationService().scheduleMaintenanceNotification(
+      id: device.id,
+      title: device.name,
+      body: 'تذكير: جهاز ${device.name} في مختبر ${device.lab.value?.name ?? ''} يحتاج إلى صيانة غداً',
+      scheduledDate: device.nextMaintenanceDate,
+    );
   }
 
   Future<void> deleteDevice(int id) async {
@@ -162,6 +187,7 @@ class DeviceRepository {
         await isar.devices.delete(id);
       }
     });
+    NotificationService().cancelNotification(id);
   }
 
   Future<List<Device>> getDevicesByLabId(int labId) async {
