@@ -155,35 +155,35 @@ class BackupService {
       photosToInsert.add(photo);
     }
 
-    await isar.writeTxn(() async {
-      await isar.labs.clear();
-      await isar.phoneRecords.clear();
-      await isar.devices.clear();
-      await isar.maintenanceLogs.clear();
-      await isar.photoRecords.clear();
+    isar.writeTxnSync(() {
+      isar.labs.clearSync();
+      isar.phoneRecords.clearSync();
+      isar.devices.clearSync();
+      isar.maintenanceLogs.clearSync();
+      isar.photoRecords.clearSync();
 
-      await isar.labs.putAll(labsToInsert);
-      await isar.phoneRecords.putAll(phoneRecordsToInsert);
-      await isar.devices.putAll(devicesToInsert);
-      await isar.maintenanceLogs.putAll(logsToInsert);
-      await isar.photoRecords.putAll(photosToInsert);
+      isar.labs.putAllSync(labsToInsert);
+      isar.phoneRecords.putAllSync(phoneRecordsToInsert);
+      isar.devices.putAllSync(devicesToInsert);
+      isar.maintenanceLogs.putAllSync(logsToInsert);
+      isar.photoRecords.putAllSync(photosToInsert);
 
       for (var device in devicesToInsert) {
         if (device.lab.value != null) {
-          await device.lab.save();
+          device.lab.saveSync();
         }
       }
       for (var log in logsToInsert) {
         if (log.device.value != null) {
-          await log.device.save();
+          log.device.saveSync();
         }
       }
       for (var photo in photosToInsert) {
         if (photo.device.value != null) {
-          await photo.device.save();
+          photo.device.saveSync();
         }
         if (photo.maintenanceLog.value != null) {
-          await photo.maintenanceLog.save();
+          photo.maintenanceLog.saveSync();
         }
       }
     });
