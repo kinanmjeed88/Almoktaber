@@ -163,9 +163,7 @@ class BackupService {
       await isar.devices.putAll(devicesToInsert);
       await isar.maintenanceLogs.putAll(logsToInsert);
       await isar.photoRecords.putAll(photosToInsert);
-    });
 
-    await isar.writeTxn(() async {
       for (var device in devicesToInsert) {
         if (device.lab.value != null) {
           await device.lab.save();

@@ -11,6 +11,9 @@ import '../../core/services/notification_service.dart';
 import '../../core/services/backup_service.dart';
 import "../phone_directory/presentation/phone_directory_screen.dart";
 import '../../core/providers/db_provider.dart';
+import '../device/data/device_repository.dart';
+import '../photo/data/photo_repository.dart';
+import '../maintenance/data/maintenance_repository.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -65,6 +68,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ref.invalidate(labsProvider);
                   ref.invalidate(analyticsProvider);
                   ref.invalidate(phoneRecordsProvider);
+                  ref.invalidate(labRepositoryProvider);
+                  ref.invalidate(deviceRepositoryProvider);
+                  ref.invalidate(photoRepositoryProvider);
+                  ref.invalidate(maintenanceRepositoryProvider);
 
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت استعادة البيانات بنجاح')));

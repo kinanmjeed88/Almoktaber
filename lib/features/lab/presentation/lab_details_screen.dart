@@ -12,6 +12,7 @@ import '../../maintenance/presentation/device_maintenance_screen.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../photo/data/photo_repository.dart';
 import '../../photo/presentation/full_screen_image_viewer.dart';
+import '../../../features/phone_directory/presentation/phone_directory_screen.dart';
 
 final devicesSearchQueryProvider = StateProvider.family<String, int>((ref, labId) => '');
 
@@ -250,6 +251,7 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
         NotificationService().cancelNotification(device.id);
         ref.invalidate(devicesByLabProvider(widget.lab.id));
         ref.invalidate(analyticsProvider);
+        ref.invalidate(phoneRecordsProvider);
         if (context.mounted) {
            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حذف الجهاز بنجاح')));
         }

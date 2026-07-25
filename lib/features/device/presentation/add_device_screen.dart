@@ -12,6 +12,7 @@ import '../../../core/models/device.dart';
 import '../../../core/models/lab.dart';
 import '../data/device_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
+import '../../phone_directory/presentation/phone_directory_screen.dart';
 
 class AddDeviceScreen extends ConsumerStatefulWidget {
   final Lab lab;
@@ -38,6 +39,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
   DateTime _nextMaintenanceDate = DateTime.now().add(const Duration(days: 30));
   File? _selectedImage;
   PhotoRecord? _existingPhoto;
+  bool _isSaving = false;
 
   @override
   void initState() {
@@ -104,7 +106,9 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
   }
 
   void _saveDevice() async {
+    if (_isSaving) return;
     if (_formKey.currentState!.validate()) {
+      setState(() => _isSaving = true);
       try {
         if (widget.device != null) {
           widget.device!.name = _nameController.text;
@@ -166,12 +170,14 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
           ref.invalidate(photosByDeviceProvider(widget.device!.id));
         }
         ref.invalidate(analyticsProvider);
+        ref.invalidate(phoneRecordsProvider);
 
         if (mounted) {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الحفظ بنجاح')));
         }
       } catch (e) {
+        setState(() => _isSaving = false);
         if (mounted) {
            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
         }
@@ -270,11 +276,11 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: _saveDevice,
+                  onPressed: _isSaving ? null : _saveDevice,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  child: const Text('حفظ الجهاز', style: TextStyle(fontSize: 18)),
+                  child: Text(_isSaving ? 'جارٍ الحفظ...' : 'حفظ الجهاز', style: const TextStyle(fontSize: 18)),
                 ),
               ],
             ),
