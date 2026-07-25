@@ -47,7 +47,7 @@ flutter:
 
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: "assets/fonts/Imeg/20260725_091440.jpg"
-  adaptive_icon_background: "assets/fonts/Imeg/20260725_091440.jpg"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/fonts/Imeg/20260725_091440.jpg"
