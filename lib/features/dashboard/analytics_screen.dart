@@ -32,8 +32,8 @@ final analyticsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
     totalMaterialCost += device.materialCost;
     totalTestsCount += device.testsCount;
 
-    final dType = device.type.trim();
-    deviceTypes[dType] = (deviceTypes[dType] ?? 0) + 1;
+    final dName = device.name.trim();
+    deviceTypes[dName] = (deviceTypes[dName] ?? 0) + 1;
 
     if (device.lab.value != null) {
       final loc = device.lab.value!.location;
@@ -127,14 +127,14 @@ class AnalyticsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  const Text('أنواع الأجهزة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const Text('أسماء الأجهزة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: GlassMorphism(
                       child: DataTable(
                         columns: const [
-                          DataColumn(label: Text('نوع الجهاز')),
+                          DataColumn(label: Text('اسم الجهاز')),
                           DataColumn(label: Text('العدد الكلي')),
                         ],
                         rows: devTypes.entries.map((e) {

@@ -156,7 +156,11 @@ class BackupService {
     }
 
     await isar.writeTxn(() async {
-      await isar.clear();
+      await isar.labs.clear();
+      await isar.phoneRecords.clear();
+      await isar.devices.clear();
+      await isar.maintenanceLogs.clear();
+      await isar.photoRecords.clear();
 
       await isar.labs.putAll(labsToInsert);
       await isar.phoneRecords.putAll(phoneRecordsToInsert);

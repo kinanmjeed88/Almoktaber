@@ -49,6 +49,36 @@ class DeviceRepository {
     });
   }
 
+  Future<void> addDeviceWithPhoto(Device device, Lab lab, PhotoRecord? photo) async {
+    await isar.writeTxn(() async {
+      await isar.devices.put(device);
+      device.lab.value = lab;
+      await device.lab.save();
+
+      if (device.phoneNumber.isNotEmpty) {
+        var existingRecord = await isar.phoneRecords.filter().phoneNumberEqualTo(device.phoneNumber).findFirst();
+        if (existingRecord != null) {
+          existingRecord.labName = lab.name;
+          existingRecord.province = lab.location;
+          await isar.phoneRecords.put(existingRecord);
+        } else {
+          final newRecord = PhoneRecord(
+            labName: lab.name,
+            phoneNumber: device.phoneNumber,
+            province: lab.location,
+          );
+          await isar.phoneRecords.put(newRecord);
+        }
+      }
+
+      if (photo != null) {
+        await isar.photoRecords.put(photo);
+        photo.device.value = device;
+        await photo.device.save();
+      }
+    });
+  }
+
   Future<void> updateDevice(Device device) async {
     await isar.writeTxn(() async {
       await isar.devices.put(device);
@@ -69,6 +99,43 @@ class DeviceRepository {
           );
           await isar.phoneRecords.put(newRecord);
         }
+      }
+    });
+  }
+
+  Future<void> updateDeviceWithPhoto(Device device, PhotoRecord? newPhoto, PhotoRecord? existingPhoto) async {
+    await isar.writeTxn(() async {
+      await isar.devices.put(device);
+      await device.lab.save();
+
+      if (device.phoneNumber.isNotEmpty && device.lab.value != null) {
+        final lab = device.lab.value!;
+        var existingRecord = await isar.phoneRecords.filter().phoneNumberEqualTo(device.phoneNumber).findFirst();
+        if (existingRecord != null) {
+          existingRecord.labName = lab.name;
+          existingRecord.province = lab.location;
+          await isar.phoneRecords.put(existingRecord);
+        } else {
+          final newRecord = PhoneRecord(
+            labName: lab.name,
+            phoneNumber: device.phoneNumber,
+            province: lab.location,
+          );
+          await isar.phoneRecords.put(newRecord);
+        }
+      }
+
+      if (existingPhoto != null) {
+        if (File(existingPhoto.imagePath).existsSync()) {
+          File(existingPhoto.imagePath).deleteSync();
+        }
+        await isar.photoRecords.delete(existingPhoto.id);
+      }
+
+      if (newPhoto != null) {
+        await isar.photoRecords.put(newPhoto);
+        newPhoto.device.value = device;
+        await newPhoto.device.save();
       }
     });
   }

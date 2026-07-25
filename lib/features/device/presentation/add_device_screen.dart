@@ -121,22 +121,19 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
           widget.device!.nextMaintenanceDate = _nextMaintenanceDate;
           widget.device!.notes = _notesController.text.isEmpty ? null : _notesController.text;
 
-          await ref.read(deviceRepositoryProvider).updateDevice(widget.device!);
-
+          PhotoRecord? newPhoto;
           if (_selectedImage != null && (_existingPhoto == null || _selectedImage!.path != _existingPhoto!.imagePath)) {
-            if (_existingPhoto != null) {
-              await ref.read(photoRepositoryProvider).deletePhoto(_existingPhoto!.id);
-            }
             final directory = await getApplicationDocumentsDirectory();
             final imageId = const Uuid().v4();
             final String path = '${directory.path}/$imageId.jpg';
             final savedImage = await _selectedImage!.copy(path);
-            final photo = PhotoRecord(
+            newPhoto = PhotoRecord(
               imagePath: savedImage.path,
               note: 'صورة الجهاز: ${widget.device!.name}',
             );
-            await ref.read(photoRepositoryProvider).addPhotoToDevice(photo, widget.device!);
           }
+          await ref.read(deviceRepositoryProvider).updateDeviceWithPhoto(widget.device!, newPhoto, (_selectedImage != null && _selectedImage!.path != _existingPhoto?.imagePath) ? _existingPhoto : null);
+
         } else {
           final newDevice = Device(
             name: _nameController.text,
@@ -150,19 +147,19 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
             notes: _notesController.text.isEmpty ? null : _notesController.text,
           );
 
-          await ref.read(deviceRepositoryProvider).addDevice(newDevice, widget.lab);
-
+          PhotoRecord? newPhoto;
           if (_selectedImage != null) {
             final directory = await getApplicationDocumentsDirectory();
             final imageId = const Uuid().v4();
             final String path = '${directory.path}/$imageId.jpg';
             final savedImage = await _selectedImage!.copy(path);
-            final photo = PhotoRecord(
+            newPhoto = PhotoRecord(
               imagePath: savedImage.path,
               note: 'صورة الجهاز: ${newDevice.name}',
             );
-            await ref.read(photoRepositoryProvider).addPhotoToDevice(photo, newDevice);
           }
+
+          await ref.read(deviceRepositoryProvider).addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
         }
 
         ref.invalidate(devicesByLabProvider(widget.lab.id));
