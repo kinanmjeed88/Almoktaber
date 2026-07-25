@@ -163,23 +163,20 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                     log.fault = faultController.text;
                     log.solution = solutionController.text;
                     log.maintenanceDate = selectedDate;
-                    await ref.read(maintenanceRepositoryProvider).updateLog(log);
                     targetLog = log;
                   } else {
-                    final newLog = MaintenanceLog(
+                    targetLog = MaintenanceLog(
                       fault: faultController.text,
                       solution: solutionController.text,
                       maintenanceDate: selectedDate,
                     );
-                    await ref.read(maintenanceRepositoryProvider).addLog(newLog, widget.device);
-                    targetLog = newLog;
                   }
 
                   // Update device next maintenance date
                   final nextDate = DateTime.now().add(const Duration(days: 30));
                   widget.device.nextMaintenanceDate = nextDate;
-                  await ref.read(deviceRepositoryProvider).updateDevice(widget.device);
 
+                  PhotoRecord? newPhoto;
                   if (selectedImage != null && (existingPhoto == null || selectedImage!.path != existingPhoto!.imagePath)) {
                     if (existingPhoto != null) {
                       await ref.read(photoRepositoryProvider).deletePhoto(existingPhoto!.id);
@@ -190,12 +187,18 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                     final String path = '${directory.path}/$imageId.jpg';
                     final savedImage = await selectedImage!.copy(path);
 
-                    final photo = PhotoRecord(
+                    newPhoto = PhotoRecord(
                       imagePath: savedImage.path,
                       note: 'صيانة: ${targetLog.fault}',
                     );
-                    await ref.read(photoRepositoryProvider).addPhotoToLog(photo, targetLog);
                   }
+
+                  // Execute single-transaction save
+                  await ref.read(maintenanceRepositoryProvider).saveFullMaintenance(
+                    targetLog,
+                    widget.device,
+                    photo: newPhoto,
+                  );
 
                   // Reschedule notification
                   await NotificationService().scheduleMaintenanceNotification(
