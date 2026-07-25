@@ -23,6 +23,20 @@ class MaintenanceRepository {
 
   MaintenanceRepository(this.isar);
 
+  Future<void> saveFullMaintenance(MaintenanceLog log, Device device, {PhotoRecord? photo}) async {
+    await isar.writeTxn(() async {
+      await isar.maintenanceLogs.put(log);
+      await isar.devices.put(device);
+      log.device.value = device;
+      await log.device.save();
+      if (photo != null) {
+        await isar.photoRecords.put(photo);
+        photo.maintenanceLog.value = log;
+        await photo.maintenanceLog.save();
+      }
+    });
+  }
+
   Future<void> addLog(MaintenanceLog log, Device device) async {
     await isar.writeTxn(() async {
       await isar.maintenanceLogs.put(log);
