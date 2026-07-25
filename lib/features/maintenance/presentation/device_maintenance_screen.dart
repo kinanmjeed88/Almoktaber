@@ -84,6 +84,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
     File? selectedImage;
     PhotoRecord? existingPhoto;
     bool isInit = true;
+    bool isSaving = false;
 
     showDialog(
       context: context,
@@ -148,10 +149,14 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
             ],
           ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء')
+          ),
           ElevatedButton(
-            onPressed: () async {
+            onPressed: isSaving ? null : () async {
               if (faultController.text.isNotEmpty && solutionController.text.isNotEmpty) {
+                setState(() => isSaving = true);
                 try {
                   MaintenanceLog targetLog;
                   if (log != null) {
@@ -211,12 +216,13 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الصيانة بنجاح')));
                 } catch (e) {
+                  setState(() => isSaving = false);
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
                 }
               }
             },
-            child: const Text('حفظ و إعادة جدولة'),
+            child: isSaving ? const Text('جارٍ الحفظ...') : const Text('حفظ و إعادة جدولة'),
           ),
         ],
         );

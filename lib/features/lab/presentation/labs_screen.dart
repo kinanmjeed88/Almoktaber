@@ -6,6 +6,7 @@ import '../../../core/theme/glassmorphism.dart';
 import '../data/lab_repository.dart';
 import 'lab_details_screen.dart';
 import '../../../features/dashboard/analytics_screen.dart';
+import '../../../features/phone_directory/presentation/phone_directory_screen.dart';
 
 class LabsScreen extends ConsumerWidget {
   const LabsScreen({super.key});
@@ -107,6 +108,7 @@ class LabsScreen extends ConsumerWidget {
         await ref.read(labRepositoryProvider).deleteLab(lab.id);
         ref.invalidate(labsProvider);
         ref.invalidate(analyticsProvider);
+        ref.invalidate(phoneRecordsProvider);
         if (context.mounted) {
            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حذف المختبر بنجاح')));
         }
@@ -121,24 +123,31 @@ class LabsScreen extends ConsumerWidget {
   void _showAddLabDialog(BuildContext context, WidgetRef ref, {Lab? lab}) {
     final nameController = TextEditingController(text: lab?.name ?? '');
     final locationController = TextEditingController(text: lab?.location ?? '');
+    bool isSaving = false;
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(lab == null ? 'إضافة مختبر جديد' : 'تعديل المختبر'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: nameController, decoration: const InputDecoration(labelText: 'اسم المختبر')),
-            TextField(controller: locationController, decoration: const InputDecoration(labelText: 'الموقع')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.isNotEmpty && locationController.text.isNotEmpty) {
-                try {
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            title: Text(lab == null ? 'إضافة مختبر جديد' : 'تعديل المختبر'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: nameController, decoration: const InputDecoration(labelText: 'اسم المختبر')),
+                TextField(controller: locationController, decoration: const InputDecoration(labelText: 'الموقع')),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: isSaving ? null : () => Navigator.pop(context),
+                child: const Text('إلغاء')
+              ),
+              ElevatedButton(
+                onPressed: isSaving ? null : () async {
+                  if (nameController.text.isNotEmpty && locationController.text.isNotEmpty) {
+                    setState(() => isSaving = true);
+                    try {
                   final newLab = Lab(
                     name: nameController.text,
                     location: locationController.text,
@@ -150,21 +159,25 @@ class LabsScreen extends ConsumerWidget {
                     await ref.read(labRepositoryProvider).addLab(newLab);
                   }
                   ref.invalidate(labsProvider);
-                  ref.invalidate(analyticsProvider);
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ المختبر بنجاح')));
+                      ref.invalidate(analyticsProvider);
+                      ref.invalidate(phoneRecordsProvider);
+                      if (context.mounted) {
+                        Navigator.pop(context);
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ المختبر بنجاح')));
+                      }
+                    } catch (e) {
+                      setState(() => isSaving = false);
+                      if (context.mounted) {
+                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
+                      }
+                    }
                   }
-                } catch (e) {
-                  if (context.mounted) {
-                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
-                  }
-                }
-              }
-            },
-            child: const Text('حفظ'),
-          ),
-        ],
+                },
+                child: isSaving ? const Text('جارٍ الحفظ...') : const Text('حفظ'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
