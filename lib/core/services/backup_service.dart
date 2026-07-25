@@ -161,21 +161,21 @@ class BackupService {
       await isar.labs.putAll(labsToInsert);
       await isar.phoneRecords.putAll(phoneRecordsToInsert);
       await isar.devices.putAll(devicesToInsert);
+      await isar.maintenanceLogs.putAll(logsToInsert);
+      await isar.photoRecords.putAll(photosToInsert);
+    });
 
+    await isar.writeTxn(() async {
       for (var device in devicesToInsert) {
         if (device.lab.value != null) {
           await device.lab.save();
         }
       }
-
-      await isar.maintenanceLogs.putAll(logsToInsert);
       for (var log in logsToInsert) {
         if (log.device.value != null) {
           await log.device.save();
         }
       }
-
-      await isar.photoRecords.putAll(photosToInsert);
       for (var photo in photosToInsert) {
         if (photo.device.value != null) {
           await photo.device.save();

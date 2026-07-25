@@ -170,6 +170,11 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                     targetLog = newLog;
                   }
 
+                  // Update device next maintenance date
+                  final nextDate = DateTime.now().add(const Duration(days: 30));
+                  widget.device.nextMaintenanceDate = nextDate;
+                  await ref.read(deviceRepositoryProvider).updateDevice(widget.device);
+
                   if (selectedImage != null && (existingPhoto == null || selectedImage!.path != existingPhoto!.imagePath)) {
                     if (existingPhoto != null) {
                       await ref.read(photoRepositoryProvider).deletePhoto(existingPhoto!.id);
@@ -187,11 +192,6 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                     await ref.read(photoRepositoryProvider).addPhotoToLog(photo, targetLog);
                   }
 
-                  // Update device next maintenance date
-                  final nextDate = DateTime.now().add(const Duration(days: 30));
-                  widget.device.nextMaintenanceDate = nextDate;
-                  await ref.read(deviceRepositoryProvider).updateDevice(widget.device);
-
                   // Reschedule notification
                   await NotificationService().scheduleMaintenanceNotification(
                       id: widget.device.id,
@@ -208,13 +208,11 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                   ref.invalidate(analyticsProvider);
 
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الصيانة بنجاح')));
-                  }
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الصيانة بنجاح')));
                 } catch (e) {
-                  if (mounted) {
-                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
-                  }
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
                 }
               }
             },
