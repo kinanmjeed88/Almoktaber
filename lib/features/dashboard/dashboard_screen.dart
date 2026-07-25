@@ -23,6 +23,8 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  bool _isRestoring = false;
+
   @override
   void initState() {
     super.initState();
@@ -52,38 +54,59 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               }
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.download),
-            tooltip: 'استعادة البيانات',
-            onPressed: () async {
-              try {
-                final result = await FilePicker.platform.pickFiles(
-                  type: FileType.custom,
-                  allowedExtensions: ['json'],
-                );
-                if (result != null && result.files.single.path != null) {
-                  final isar = ref.read(isarProvider);
-                  await BackupService(isar).importData(result.files.single.path!);
+          _isRestoring
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.download),
+                  tooltip: 'استعادة البيانات',
+                  onPressed: () async {
+                    try {
+                      final result = await FilePicker.platform.pickFiles(
+                        type: FileType.custom,
+                        allowedExtensions: ['json'],
+                      );
+                      if (result != null && result.files.single.path != null) {
+                        setState(() {
+                          _isRestoring = true;
+                        });
+                        final isar = ref.read(isarProvider);
+                        await BackupService(isar).importData(result.files.single.path!);
 
-                  ref.invalidate(labsProvider);
-                  ref.invalidate(analyticsProvider);
-                  ref.invalidate(phoneRecordsProvider);
-                  ref.invalidate(labRepositoryProvider);
-                  ref.invalidate(deviceRepositoryProvider);
-                  ref.invalidate(photoRepositoryProvider);
-                  ref.invalidate(maintenanceRepositoryProvider);
+                        ref.invalidate(labsProvider);
+                        ref.invalidate(analyticsProvider);
+                        ref.invalidate(phoneRecordsProvider);
+                        ref.invalidate(labRepositoryProvider);
+                        ref.invalidate(deviceRepositoryProvider);
+                        ref.invalidate(photoRepositoryProvider);
+                        ref.invalidate(maintenanceRepositoryProvider);
+                        ref.invalidate(refreshProvider);
 
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت استعادة البيانات بنجاح')));
-                  }
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ في الاستعادة: $e')));
-                }
-              }
-            },
-          ),
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت استعادة البيانات بنجاح')));
+                        }
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ في الاستعادة: $e')));
+                      }
+                    } finally {
+                      if (mounted) {
+                        setState(() {
+                          _isRestoring = false;
+                        });
+                      }
+                    }
+                  },
+                ),
         ],
       ),
       body: Container(
