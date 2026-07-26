@@ -114,7 +114,21 @@ class NotificationService {
               UILocalNotificationDateInterpretation.absoluteTime,
         );
       } catch (e) {
-        debugPrint('Notification Error Type: ${e.runtimeType} - Details: $e');
+        debugPrint('Error: $e');
+        _notificationsPlugin.show(
+          99999,
+          'حدث خطأ في الجدولة!',
+          e.toString(),
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'error_channel_v1',
+              'Error Channel',
+              importance: Importance.max,
+              priority: Priority.high,
+              fullScreenIntent: true,
+            ),
+          ),
+        );
       }
     }
 
@@ -144,7 +158,21 @@ class NotificationService {
               UILocalNotificationDateInterpretation.absoluteTime,
         );
       } catch (e) {
-        debugPrint('Notification Error Type: ${e.runtimeType} - Details: $e');
+        debugPrint('Error: $e');
+        _notificationsPlugin.show(
+          99999,
+          'حدث خطأ في الجدولة!',
+          e.toString(),
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'error_channel_v1',
+              'Error Channel',
+              importance: Importance.max,
+              priority: Priority.high,
+              fullScreenIntent: true,
+            ),
+          ),
+        );
       }
     }
   }
