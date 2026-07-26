@@ -48,7 +48,7 @@ class DeviceRepository {
         }
       }
     });
-    NotificationService().scheduleMaintenanceNotification(
+    await NotificationService().scheduleMaintenanceNotification(
       id: device.id,
       title: device.name,
       body: 'تذكير: جهاز ${device.name} في مختبر ${lab.name} يحتاج إلى صيانة غداً',
@@ -84,7 +84,7 @@ class DeviceRepository {
         await photo.device.save();
       }
     });
-    NotificationService().scheduleMaintenanceNotification(
+    await NotificationService().scheduleMaintenanceNotification(
       id: device.id,
       title: device.name,
       body: 'تذكير: جهاز ${device.name} في مختبر ${lab.name} يحتاج إلى صيانة غداً',
@@ -114,7 +114,7 @@ class DeviceRepository {
         }
       }
     });
-    NotificationService().scheduleMaintenanceNotification(
+    await NotificationService().scheduleMaintenanceNotification(
       id: device.id,
       title: device.name,
       body: 'تذكير: جهاز ${device.name} في مختبر ${device.lab.value?.name ?? ''} يحتاج إلى صيانة غداً',
@@ -157,7 +157,7 @@ class DeviceRepository {
         newPhoto.device.saveSync();
       }
     });
-    NotificationService().scheduleMaintenanceNotification(
+    await NotificationService().scheduleMaintenanceNotification(
       id: device.id,
       title: device.name,
       body: 'تذكير: جهاز ${device.name} في مختبر ${device.lab.value?.name ?? ''} يحتاج إلى صيانة غداً',
@@ -187,7 +187,7 @@ class DeviceRepository {
         await isar.devices.delete(id);
       }
     });
-    NotificationService().cancelNotification(id);
+    await NotificationService().cancelDeviceNotifications(id);
   }
 
   Future<List<Device>> getDevicesByLabId(int labId) async {

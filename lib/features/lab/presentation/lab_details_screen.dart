@@ -248,7 +248,7 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
     if (result == true) {
       try {
         await ref.read(deviceRepositoryProvider).deleteDevice(device.id);
-        NotificationService().cancelNotification(device.id);
+        NotificationService().cancelDeviceNotifications(device.id);
         ref.invalidate(devicesByLabProvider(widget.lab.id));
         ref.invalidate(analyticsProvider);
         ref.invalidate(phoneRecordsProvider);

@@ -75,16 +75,26 @@ class NotificationService {
     required DateTime scheduledDate,
     int advanceWarningDays = 1,
   }) async {
-    final warningDate = scheduledDate.subtract(Duration(days: advanceWarningDays));
+    final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+
+    tz.TZDateTime scheduledTzDate = tz.TZDateTime.from(scheduledDate, tz.local);
+    // Set hour to 9 AM to ensure it triggers during the day and not exactly at midnight (which might be in the past)
+    scheduledTzDate = tz.TZDateTime(tz.local, scheduledTzDate.year, scheduledTzDate.month, scheduledTzDate.day, 9, 0);
+
+    final tz.TZDateTime warningTzDate = scheduledTzDate.subtract(Duration(days: advanceWarningDays));
+
+    // Generate unique IDs safely within 32-bit integer limits
+    final int warningId = "warning_$id".hashCode.abs() % 2147483647;
+    final int dayId = "day_$id".hashCode.abs() % 2147483647;
 
     // Schedule advance warning notification
-    if (warningDate.isAfter(DateTime.now())) {
+    if (warningTzDate.isAfter(now)) {
       try {
         await _notificationsPlugin.zonedSchedule(
-          "warning_$id".hashCode, // Distinct ID for advance warning
+          warningId, // Distinct ID for advance warning
           'اقتراب موعد صيانة: $title',
           'موعد الصيانة الدورية بعد $advanceWarningDays أيام.',
-          tz.TZDateTime.from(warningDate, tz.local),
+          warningTzDate,
           const NotificationDetails(
             android: AndroidNotificationDetails(
               'maintenance_warning_channel_v_pro',
@@ -108,13 +118,13 @@ class NotificationService {
     }
 
     // Schedule the actual day notification
-    if (scheduledDate.isAfter(DateTime.now())) {
+    if (scheduledTzDate.isAfter(now)) {
       try {
         await _notificationsPlugin.zonedSchedule(
-          id,
+          dayId,
           title,
           body,
-          tz.TZDateTime.from(scheduledDate, tz.local),
+          scheduledTzDate,
           const NotificationDetails(
             android: AndroidNotificationDetails(
               'maintenance_channel_v_pro',
@@ -138,7 +148,12 @@ class NotificationService {
     }
   }
 
-  Future<void> cancelNotification(int id) async {
-    await _notificationsPlugin.cancel(id);
+  Future<void> cancelDeviceNotifications(int deviceId) async {
+    final int warningId = "warning_$deviceId".hashCode.abs() % 2147483647;
+    final int dayId = "day_$deviceId".hashCode.abs() % 2147483647;
+    await _notificationsPlugin.cancel(warningId);
+    await _notificationsPlugin.cancel(dayId);
+    // Also cancel the raw id just in case there are old notifications scheduled with it
+    await _notificationsPlugin.cancel(deviceId);
   }
 }
