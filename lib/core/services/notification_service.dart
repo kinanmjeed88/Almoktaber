@@ -81,7 +81,8 @@ class NotificationService {
     // Set hour to 9 AM to ensure it triggers during the day and not exactly at midnight (which might be in the past)
     scheduledTzDate = tz.TZDateTime(tz.local, scheduledTzDate.year, scheduledTzDate.month, scheduledTzDate.day, 9, 0);
 
-    final tz.TZDateTime warningTzDate = scheduledTzDate.subtract(Duration(days: advanceWarningDays));
+    // final tz.TZDateTime warningTzDate = scheduledTzDate.subtract(Duration(days: advanceWarningDays));
+    final tz.TZDateTime warningTzDate = now.add(const Duration(minutes: 2));
 
     // Generate unique IDs safely within 32-bit integer limits
     final int warningId = "warning_$id".hashCode.abs() % 2147483647;
