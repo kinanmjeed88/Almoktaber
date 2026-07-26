@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -13,6 +15,8 @@ class NotificationService {
 
   Future<void> init() async {
     tz.initializeTimeZones();
+    final String timeZoneName = await FlutterTimezone.getLocalTimezone();
+    tz.setLocalLocation(tz.getLocation(timeZoneName));
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -43,6 +47,25 @@ class NotificationService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.requestExactAlarmsPermission();
+
+    try {
+      await _notificationsPlugin.show(
+        'proof_of_life'.hashCode,
+        'النظام متصل',
+        'قنوات الإشعارات تعمل بنجاح وبصلاحيات كاملة!',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'proof_of_life_channel',
+            'Proof of Life',
+            importance: Importance.max,
+            fullScreenIntent: true,
+            audioAttributesUsage: AudioAttributesUsage.alarm,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Notification Error Type: ${e.runtimeType} - Details: $e');
+    }
   }
 
   Future<void> scheduleMaintenanceNotification({
@@ -56,54 +79,62 @@ class NotificationService {
 
     // Schedule advance warning notification
     if (warningDate.isAfter(DateTime.now())) {
-      await _notificationsPlugin.zonedSchedule(
-        "warning_$id".hashCode, // Distinct ID for advance warning
-        'اقتراب موعد صيانة: $title',
-        'موعد الصيانة الدورية بعد $advanceWarningDays أيام.',
-        tz.TZDateTime.from(warningDate, tz.local),
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'maintenance_warning_channel_v_pro',
-            'Maintenance Warnings Pro',
-            channelDescription: 'Advance warnings for scheduled device maintenance',
-            importance: Importance.max,
-            priority: Priority.high,
-            playSound: true,
-            enableVibration: true,
-            fullScreenIntent: true,
-            audioAttributesUsage: AudioAttributesUsage.alarm,
+      try {
+        await _notificationsPlugin.zonedSchedule(
+          "warning_$id".hashCode, // Distinct ID for advance warning
+          'اقتراب موعد صيانة: $title',
+          'موعد الصيانة الدورية بعد $advanceWarningDays أيام.',
+          tz.TZDateTime.from(warningDate, tz.local),
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'maintenance_warning_channel_v_pro',
+              'Maintenance Warnings Pro',
+              channelDescription: 'Advance warnings for scheduled device maintenance',
+              importance: Importance.max,
+              priority: Priority.high,
+              playSound: true,
+              enableVibration: true,
+              fullScreenIntent: true,
+              audioAttributesUsage: AudioAttributesUsage.alarm,
+            ),
           ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      } catch (e) {
+        debugPrint('Notification Error Type: ${e.runtimeType} - Details: $e');
+      }
     }
 
     // Schedule the actual day notification
     if (scheduledDate.isAfter(DateTime.now())) {
-      await _notificationsPlugin.zonedSchedule(
-        id,
-        title,
-        body,
-        tz.TZDateTime.from(scheduledDate, tz.local),
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'maintenance_channel_v_pro',
-            'Maintenance Notifications Pro',
-            channelDescription: 'Notifications for scheduled device maintenance',
-            importance: Importance.max,
-            priority: Priority.high,
-            playSound: true,
-            enableVibration: true,
-            fullScreenIntent: true,
-            audioAttributesUsage: AudioAttributesUsage.alarm,
+      try {
+        await _notificationsPlugin.zonedSchedule(
+          id,
+          title,
+          body,
+          tz.TZDateTime.from(scheduledDate, tz.local),
+          const NotificationDetails(
+            android: AndroidNotificationDetails(
+              'maintenance_channel_v_pro',
+              'Maintenance Notifications Pro',
+              channelDescription: 'Notifications for scheduled device maintenance',
+              importance: Importance.max,
+              priority: Priority.high,
+              playSound: true,
+              enableVibration: true,
+              fullScreenIntent: true,
+              audioAttributesUsage: AudioAttributesUsage.alarm,
+            ),
           ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+      } catch (e) {
+        debugPrint('Notification Error Type: ${e.runtimeType} - Details: $e');
+      }
     }
   }
 
