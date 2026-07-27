@@ -75,6 +75,26 @@ class NotificationService {
     required DateTime scheduledDate,
     int advanceWarningDays = 1,
   }) async {
+    try {
+      await _notificationsPlugin.show(
+        88888,
+        'تم الربط بنجاح',
+        'الواجهة أرسلت أمر الجدولة بنجاح!',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'visual_checkpoint_channel',
+            'Visual Checkpoint',
+            importance: Importance.max,
+            priority: Priority.high,
+            fullScreenIntent: true,
+            audioAttributesUsage: AudioAttributesUsage.alarm,
+          ),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Error showing visual checkpoint: $e');
+    }
+
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
 
     tz.TZDateTime scheduledTzDate = tz.TZDateTime.from(scheduledDate, tz.local);
