@@ -166,6 +166,7 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
                                           ),
                                           IconButton(
                                             icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.onSurface),
+                                            tooltip: 'تعديل الجهاز',
                                             onPressed: () {
                                               Navigator.push(
                                                 context,
@@ -177,6 +178,7 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
                                           ),
                                           IconButton(
                                             icon: const Icon(Icons.delete, color: Colors.red),
+                                            tooltip: 'حذف الجهاز',
                                             onPressed: () => _confirmDeleteDevice(context, ref, device),
                                           ),
                                           Icon(
@@ -223,6 +225,7 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
             ),
           );
         },
+        tooltip: 'إضافة جهاز جديد',
         child: const Icon(Icons.add),
       ),
     );

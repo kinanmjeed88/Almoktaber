@@ -165,6 +165,7 @@ class _PhoneDirectoryScreenState extends ConsumerState<PhoneDirectoryScreen> {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddRecordDialog(context, ref),
+        tooltip: 'إضافة جهة جديدة',
         child: const Icon(Icons.add),
       ),
     );

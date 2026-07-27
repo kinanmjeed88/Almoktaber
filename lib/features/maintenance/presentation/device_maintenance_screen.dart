@@ -398,10 +398,12 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                                         children: [
                                           IconButton(
                                             icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.onSurface),
+                                            tooltip: 'تعديل سجل الصيانة',
                                             onPressed: () => _showAddMaintenanceDialog(log: log),
                                           ),
                                           IconButton(
                                             icon: const Icon(Icons.delete, color: Colors.red),
+                                            tooltip: 'حذف سجل الصيانة',
                                             onPressed: () => _confirmDeleteLog(log),
                                           ),
                                           Icon(
@@ -441,6 +443,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
           FloatingActionButton(
             heroTag: 'add_log',
             onPressed: () => _showAddMaintenanceDialog(),
+            tooltip: 'تسجيل صيانة جديدة',
             child: const Icon(Icons.add),
           ),
         ],
