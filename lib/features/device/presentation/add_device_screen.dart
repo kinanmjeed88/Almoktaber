@@ -13,6 +13,7 @@ import '../../../core/models/lab.dart';
 import '../data/device_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../phone_directory/presentation/phone_directory_screen.dart';
+import '../../../core/services/notification_service.dart';
 
 class AddDeviceScreen extends ConsumerStatefulWidget {
   final Lab lab;
@@ -133,6 +134,12 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
             );
           }
           await ref.read(deviceRepositoryProvider).updateDeviceWithPhoto(widget.device!, newPhoto, (_selectedImage != null && _selectedImage!.path != _existingPhoto?.imagePath) ? _existingPhoto : null);
+          await NotificationService().scheduleMaintenanceNotification(
+            id: widget.device!.id,
+            title: widget.device!.name,
+            body: 'تذكير: جهاز ${widget.device!.name} في مختبر ${widget.lab.name} يحتاج إلى صيانة غداً',
+            scheduledDate: widget.device!.nextMaintenanceDate,
+          );
 
         } else {
           final newDevice = Device(
@@ -160,6 +167,12 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
           }
 
           await ref.read(deviceRepositoryProvider).addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
+          await NotificationService().scheduleMaintenanceNotification(
+            id: newDevice.id,
+            title: newDevice.name,
+            body: 'تذكير: جهاز ${newDevice.name} في مختبر ${widget.lab.name} يحتاج إلى صيانة غداً',
+            scheduledDate: newDevice.nextMaintenanceDate,
+          );
         }
 
         ref.invalidate(devicesByLabProvider(widget.lab.id));
