@@ -108,7 +108,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: faultController, decoration: const InputDecoration(labelText: 'العطل')),
+              TextField(autofocus: true, controller: faultController, decoration: const InputDecoration(labelText: 'العطل')),
               TextField(controller: solutionController, decoration: const InputDecoration(labelText: 'الحل المتبع')),
               const SizedBox(height: 12),
               ListTile(
