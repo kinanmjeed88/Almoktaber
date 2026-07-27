@@ -183,7 +183,7 @@ class _PhoneDirectoryScreenState extends ConsumerState<PhoneDirectoryScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameController, decoration: const InputDecoration(labelText: 'الاسم/الجهة')),
+            TextField(autofocus: true, controller: nameController, decoration: const InputDecoration(labelText: 'الاسم/الجهة')),
             TextField(controller: phoneController, decoration: const InputDecoration(labelText: 'رقم الهاتف'), keyboardType: TextInputType.phone),
             TextField(controller: provinceController, decoration: const InputDecoration(labelText: 'المحافظة')),
           ],
