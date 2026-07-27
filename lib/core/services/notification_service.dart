@@ -149,31 +149,6 @@ class NotificationService {
       }
     }
 
-    // إشعار فحص مؤقت (QA Test)
-    final testTime = tz.TZDateTime.now(tz.local).add(const Duration(minutes: 5));
-    final testId = 'test_$id'.hashCode.abs() % 2147483647;
-
-    try {
-      await _notificationsPlugin.zonedSchedule(
-        testId,
-        'فحص الجدولة (5 دقائق)',
-        'تمت جدولة هذا الإشعار بنجاح للتأكد من عمل النظام لجهاز $title',
-        testTime,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'qa_test_channel',
-            'QA Test Channel',
-            importance: Importance.max,
-            priority: Priority.high,
-            category: AndroidNotificationCategory.alarm,
-          ),
-        ),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
-      );
-    } catch (e) {
-      debugPrint('Notification Error: $e');
-    }
   }
 
   Future<void> cancelDeviceNotifications(int deviceId) async {
