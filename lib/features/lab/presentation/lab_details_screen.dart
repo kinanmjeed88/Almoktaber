@@ -122,7 +122,9 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
                                                       },
                                                       child: Padding(
                                                         padding: const EdgeInsets.only(left: 12.0),
-                                                        child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(photos.first.imagePath), width: 50, height: 50, fit: BoxFit.cover)),
+                                                        // Bolt Performance Optimization:
+                                                        // Decode thumbnail image at small resolution to save memory and avoid scroll jank
+                                                        child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.file(File(photos.first.imagePath), cacheWidth: 150, cacheHeight: 150, width: 50, height: 50, fit: BoxFit.cover)),
                                                       ),
                                                     );
                                                   }

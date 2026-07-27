@@ -1,0 +1,3 @@
+## 2024-05-23 - Flutter Image.file Cache Decoding
+**Learning:** By default, Flutter decodes images using `Image.file` at their full physical resolution, even if the widget is constrained to a small size (e.g. 50x50 thumbnail). This causes massive memory overhead and scroll jank in list views (like device lists or photo grids).
+**Action:** Always provide `cacheWidth` and `cacheHeight` parameters to `Image.file`, `Image.network`, or `Image.asset` when rendering thumbnails. Set the cache size to roughly 3x the widget size (e.g. `cacheWidth: 150` for a 50x50 widget) to account for high pixel-density screens while saving significant memory.
