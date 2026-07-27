@@ -25,6 +25,8 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
