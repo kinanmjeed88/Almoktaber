@@ -57,12 +57,14 @@ class LabsScreen extends ConsumerWidget {
                         children: [
                           IconButton(
                             icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.onSurface),
+                            tooltip: 'تعديل المختبر',
                             onPressed: () {
                               _showAddLabDialog(context, ref, lab: lab);
                             },
                           ),
                           IconButton(
                             icon: const Icon(Icons.delete, color: Colors.red),
+                            tooltip: 'حذف المختبر',
                             onPressed: () => _confirmDeleteLab(context, ref, lab),
                           ),
                         ],
@@ -81,6 +83,7 @@ class LabsScreen extends ConsumerWidget {
         onPressed: () {
           _showAddLabDialog(context, ref);
         },
+        tooltip: 'إضافة مختبر جديد',
         child: const Icon(Icons.add),
       ),
     );
