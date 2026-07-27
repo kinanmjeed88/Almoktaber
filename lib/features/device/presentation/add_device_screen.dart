@@ -275,7 +275,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (_selectedImage != null)
-                  Image.file(_selectedImage!, height: 150, fit: BoxFit.cover),
+                  Image.file(_selectedImage!, cacheHeight: 450, height: 150, fit: BoxFit.cover),
                 ElevatedButton.icon(
                   onPressed: _pickImage,
                   icon: const Icon(Icons.image),

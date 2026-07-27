@@ -132,7 +132,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
               ),
               const SizedBox(height: 12),
               if (selectedImage != null)
-                Image.file(selectedImage!, height: 100, fit: BoxFit.cover),
+                Image.file(selectedImage!, cacheHeight: 300, height: 100, fit: BoxFit.cover),
               TextButton.icon(
                 onPressed: () async {
                   final picker = ImagePicker();
@@ -294,6 +294,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                                 Expanded(
                                   child: Image.file(
                                     File(photo.imagePath),
+                                    cacheWidth: 360,
                                     fit: BoxFit.cover,
                                     width: double.infinity,
                                   ),
