@@ -75,34 +75,13 @@ class NotificationService {
     required DateTime scheduledDate,
     int advanceWarningDays = 1,
   }) async {
-    try {
-      await _notificationsPlugin.show(
-        88888,
-        'تم الربط بنجاح',
-        'الواجهة أرسلت أمر الجدولة بنجاح!',
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'visual_checkpoint_channel',
-            'Visual Checkpoint',
-            importance: Importance.max,
-            priority: Priority.high,
-            fullScreenIntent: true,
-            audioAttributesUsage: AudioAttributesUsage.alarm,
-          ),
-        ),
-      );
-    } catch (e) {
-      debugPrint('Error showing visual checkpoint: $e');
-    }
-
     final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
 
     tz.TZDateTime scheduledTzDate = tz.TZDateTime.from(scheduledDate, tz.local);
     // Set hour to 9 AM to ensure it triggers during the day and not exactly at midnight (which might be in the past)
     scheduledTzDate = tz.TZDateTime(tz.local, scheduledTzDate.year, scheduledTzDate.month, scheduledTzDate.day, 9, 0);
 
-    // final tz.TZDateTime warningTzDate = scheduledTzDate.subtract(Duration(days: advanceWarningDays));
-    final tz.TZDateTime warningTzDate = now.add(const Duration(minutes: 2));
+    final tz.TZDateTime warningTzDate = scheduledTzDate.subtract(Duration(days: advanceWarningDays));
 
     // Generate unique IDs safely within 32-bit integer limits
     final int warningId = "warning_$id".hashCode.abs() % 2147483647;
@@ -134,21 +113,7 @@ class NotificationService {
               UILocalNotificationDateInterpretation.absoluteTime,
         );
       } catch (e) {
-        debugPrint('Error: $e');
-        _notificationsPlugin.show(
-          99999,
-          'حدث خطأ في الجدولة!',
-          e.toString(),
-          const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'error_channel_v1',
-              'Error Channel',
-              importance: Importance.max,
-              priority: Priority.high,
-              fullScreenIntent: true,
-            ),
-          ),
-        );
+        debugPrint('Notification Error: $e');
       }
     }
 
@@ -178,21 +143,7 @@ class NotificationService {
               UILocalNotificationDateInterpretation.absoluteTime,
         );
       } catch (e) {
-        debugPrint('Error: $e');
-        _notificationsPlugin.show(
-          99999,
-          'حدث خطأ في الجدولة!',
-          e.toString(),
-          const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'error_channel_v1',
-              'Error Channel',
-              importance: Importance.max,
-              priority: Priority.high,
-              fullScreenIntent: true,
-            ),
-          ),
-        );
+        debugPrint('Notification Error: $e');
       }
     }
   }
