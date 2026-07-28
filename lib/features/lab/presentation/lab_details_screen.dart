@@ -13,6 +13,7 @@ import '../../../features/dashboard/analytics_screen.dart';
 import '../../photo/data/photo_repository.dart';
 import '../../photo/presentation/full_screen_image_viewer.dart';
 import '../../../features/phone_directory/presentation/phone_directory_screen.dart';
+import '../../../core/services/export_service.dart';
 
 final devicesSearchQueryProvider = StateProvider.family<String, int>((ref, labId) => '');
 
@@ -38,6 +39,24 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
       appBar: AppBar(
         title: Text('أجهزة المختبر: ${lab.name}'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            tooltip: 'تصدير PDF',
+            onPressed: () {
+              final devices = devicesAsync.valueOrNull ?? [];
+              ExportService().exportLabPdf(lab, devices);
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.table_chart),
+            tooltip: 'تصدير Excel',
+            onPressed: () {
+              final devices = devicesAsync.valueOrNull ?? [];
+              ExportService().exportLabExcel(lab, devices);
+            },
+          ),
+        ],
       ),
       body: Container(
         decoration: BoxDecoration(
