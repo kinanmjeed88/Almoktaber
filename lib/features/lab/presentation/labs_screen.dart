@@ -8,12 +8,28 @@ import 'lab_details_screen.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../../features/phone_directory/presentation/phone_directory_screen.dart';
 
-class LabsScreen extends ConsumerWidget {
+final labSearchQueryProvider = StateProvider<String>((ref) => '');
+
+class LabsScreen extends ConsumerStatefulWidget {
   const LabsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LabsScreen> createState() => _LabsScreenState();
+}
+
+class _LabsScreenState extends ConsumerState<LabsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final labsAsync = ref.watch(labsProvider);
+    final searchQuery = ref.watch(labSearchQueryProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -28,55 +44,89 @@ class LabsScreen extends ConsumerWidget {
             colors: [Theme.of(context).colorScheme.surface, Theme.of(context).colorScheme.surface.withValues(alpha: 0.8)],
           ),
         ),
-        child: labsAsync.when(
-          data: (labs) {
-            if (labs.isEmpty) {
-              return const Center(child: Text('لا توجد مختبرات مسجلة', style: TextStyle(fontSize: 18)));
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: labs.length,
-              itemBuilder: (context, index) {
-                final lab = labs[index];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: GlassMorphism(
-                    child: ListTile(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => LabDetailsScreen(lab: lab),
-                          ),
-                        );
-                      },
-                      title: Text(lab.name, style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
-                      subtitle: Text('الموقع: ${lab.location}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.onSurface),
-                            tooltip: 'تعديل المختبر',
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: GlassMorphism(
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (value) => ref.read(labSearchQueryProvider.notifier).state = value,
+                  decoration: InputDecoration(
+                    hintText: 'البحث عن مختبر...',
+                    prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurface),
+                    suffixIcon: searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: Colors.red),
                             onPressed: () {
-                              _showAddLabDialog(context, ref, lab: lab);
+                              _searchController.clear();
+                              ref.read(labSearchQueryProvider.notifier).state = '';
                             },
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.red),
-                            tooltip: 'حذف المختبر',
-                            onPressed: () => _confirmDeleteLab(context, ref, lab),
-                          ),
-                        ],
-                      ),
-                    ),
+                            tooltip: 'مسح البحث',
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
                   ),
-                );
-              },
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, st) => Center(child: Text('خطأ: $e')),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                ),
+              ),
+            ),
+            Expanded(
+              child: labsAsync.when(
+                data: (labs) {
+                  final filteredLabs = labs.where((lab) => lab.name.toLowerCase().contains(searchQuery.toLowerCase())).toList();
+                  if (filteredLabs.isEmpty) {
+                    return const Center(child: Text('لا توجد مختبرات مطابقة', style: TextStyle(fontSize: 18)));
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: filteredLabs.length,
+                    itemBuilder: (context, index) {
+                      final lab = filteredLabs[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: GlassMorphism(
+                          child: ListTile(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => LabDetailsScreen(lab: lab),
+                                ),
+                              );
+                            },
+                            title: Text(lab.name, style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onSurface)),
+                            subtitle: Text('الموقع: ${lab.location}', style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  icon: Icon(Icons.edit, color: Theme.of(context).colorScheme.onSurface),
+                                  tooltip: 'تعديل المختبر',
+                                  onPressed: () {
+                                    _showAddLabDialog(context, ref, lab: lab);
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete, color: Colors.red),
+                                  tooltip: 'حذف المختبر',
+                                  onPressed: () => _confirmDeleteLab(context, ref, lab),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (e, st) => Center(child: Text('خطأ: $e')),
+              ),
+            ),
+          ],
         ),
       ),
       floatingActionButton: FloatingActionButton(
