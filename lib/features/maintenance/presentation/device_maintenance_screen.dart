@@ -17,6 +17,7 @@ import '../../photo/data/photo_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 
 final maintenanceSearchQueryProvider = StateProvider.family<String, int>((ref, deviceId) => '');
+final maintenanceDateFilterProvider = StateProvider.family<DateTime?, int>((ref, deviceId) => null);
 
 class DeviceMaintenanceScreen extends ConsumerStatefulWidget {
   final Device device;
@@ -234,11 +235,52 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
     );
   }
 
+  Future<void> _showMonthYearPicker(BuildContext context, WidgetRef ref) async {
+    final currentDate = ref.read(maintenanceDateFilterProvider(widget.device.id)) ?? DateTime.now();
+    int selectedMonth = currentDate.month;
+    int selectedYear = currentDate.year;
+
+    final result = await showDialog<DateTime>(
+      context: context,
+      builder: (BuildContext context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('تصفية حسب التاريخ'),
+              content: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  DropdownButton<int>(
+                    value: selectedMonth,
+                    items: List.generate(12, (index) => DropdownMenuItem(value: index + 1, child: Text((index + 1).toString().padLeft(2, '0')))),
+                    onChanged: (value) => setState(() => selectedMonth = value!),
+                  ),
+                  const SizedBox(width: 16),
+                  DropdownButton<int>(
+                    value: selectedYear,
+                    items: List.generate(100, (index) => DropdownMenuItem(value: 2000 + index, child: Text((2000 + index).toString()))),
+                    onChanged: (value) => setState(() => selectedYear = value!),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+                ElevatedButton(onPressed: () => Navigator.pop(context, DateTime(selectedYear, selectedMonth)), child: const Text('تطبيق')),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (result != null) ref.read(maintenanceDateFilterProvider(widget.device.id).notifier).state = result;
+  }
+
   @override
   Widget build(BuildContext context) {
     final logsAsync = ref.watch(maintenanceLogsByDeviceProvider(widget.device.id));
     final photosAsync = ref.watch(photosByDeviceProvider(widget.device.id));
     final searchQuery = ref.watch(maintenanceSearchQueryProvider(widget.device.id));
+    final selectedDate = ref.watch(maintenanceDateFilterProvider(widget.device.id));
 
     return Scaffold(
       appBar: AppBar(
@@ -257,18 +299,36 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
           children: [
             Padding(
               padding: const EdgeInsets.all(16.0),
-              child: GlassMorphism(
-                child: TextField(
-                  onChanged: (value) => ref.read(maintenanceSearchQueryProvider(widget.device.id).notifier).state = value,
-                  decoration: InputDecoration(
-                    hintText: 'البحث عن عطل أو إجراء...',
-                    prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurface),
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GlassMorphism(
+                      child: TextField(
+                        onChanged: (value) => ref.read(maintenanceSearchQueryProvider(widget.device.id).notifier).state = value,
+                        decoration: InputDecoration(
+                          hintText: 'البحث عن عطل أو إجراء...',
+                          prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurface),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+                        ),
+                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                      ),
+                    ),
                   ),
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: Icon(selectedDate != null ? Icons.clear : Icons.calendar_month, color: selectedDate != null ? Colors.red : Theme.of(context).colorScheme.onSurface),
+                    tooltip: selectedDate != null ? 'إلغاء التصفية' : 'تصفية حسب التاريخ',
+                    onPressed: () {
+                      if (selectedDate != null) {
+                        ref.read(maintenanceDateFilterProvider(widget.device.id).notifier).state = null;
+                      } else {
+                        _showMonthYearPicker(context, ref);
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
             // Photos Section
@@ -327,8 +387,9 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                 data: (logs) {
                   final filteredLogs = logs.where((log) {
                     final query = searchQuery.toLowerCase();
-                    return log.fault.toLowerCase().contains(query) ||
-                           log.solution.toLowerCase().contains(query);
+                    final textMatches = log.fault.toLowerCase().contains(query) || log.solution.toLowerCase().contains(query);
+                    final dateMatches = selectedDate == null || (log.maintenanceDate.year == selectedDate.year && log.maintenanceDate.month == selectedDate.month);
+                    return textMatches && dateMatches;
                   }).toList();
 
                   if (filteredLogs.isEmpty) {
