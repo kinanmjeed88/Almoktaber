@@ -293,7 +293,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
             tooltip: 'تصدير PDF',
             onPressed: () {
               final logs = logsAsync.valueOrNull ?? [];
-              ExportService().exportLogsPdf(widget.device, logs);
+              ExportService().exportLogsPdf(widget.device, logs, widget.device.lab.value?.name ?? 'غير محدد');
             },
           ),
           IconButton(
@@ -301,7 +301,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
             tooltip: 'تصدير Excel',
             onPressed: () {
               final logs = logsAsync.valueOrNull ?? [];
-              ExportService().exportLogsExcel(widget.device, logs);
+              ExportService().exportLogsExcel(widget.device, logs, widget.device.lab.value?.name ?? 'غير محدد');
             },
           ),
         ],
