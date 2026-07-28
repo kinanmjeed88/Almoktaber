@@ -15,6 +15,7 @@ import '../data/maintenance_repository.dart';
 import '../../device/data/device_repository.dart';
 import '../../photo/data/photo_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
+import '../../../core/services/export_service.dart';
 
 final maintenanceSearchQueryProvider = StateProvider.family<String, int>((ref, deviceId) => '');
 final maintenanceDateFilterProvider = StateProvider.family<DateTime?, int>((ref, deviceId) => null);
@@ -286,6 +287,24 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
       appBar: AppBar(
         title: Text('صيانة: ${widget.device.name}'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf),
+            tooltip: 'تصدير PDF',
+            onPressed: () {
+              final logs = logsAsync.valueOrNull ?? [];
+              ExportService().exportLogsPdf(widget.device, logs);
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.table_chart),
+            tooltip: 'تصدير Excel',
+            onPressed: () {
+              final logs = logsAsync.valueOrNull ?? [];
+              ExportService().exportLogsExcel(widget.device, logs);
+            },
+          ),
+        ],
       ),
       body: Container(
         decoration: BoxDecoration(
