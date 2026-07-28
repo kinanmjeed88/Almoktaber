@@ -68,7 +68,8 @@ class BackupService {
     final file = File('${appDir.path}/backup.json');
     await file.writeAsString(jsonString);
 
-    await Share.shareXFiles([XFile(file.path)], text: 'نسخة احتياطية من بيانات المختبر');
+     // ignore: deprecated_member_use
+      await Share.shareXFiles([XFile(file.path)], text: 'نسخة احتياطية من بيانات المختبر');
   }
 
   Future<void> importData(String filePath) async {
