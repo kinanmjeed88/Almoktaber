@@ -14,6 +14,13 @@ class ExportService {
     var excel = Excel.createExcel();
     Sheet sheetObject = excel['Sheet1'];
 
+    final rightAlignedStyle = CellStyle(horizontalAlign: HorizontalAlign.Right);
+
+    // Title Row
+    sheetObject.appendRow([
+      TextCellValue('المختبر: ${lab.name}'),
+    ]);
+
     // Headers
     sheetObject.appendRow([
       TextCellValue('اسم الجهاز'),
@@ -40,6 +47,14 @@ class ExportService {
       ]);
     }
 
+    // Apply alignment
+    for (var i = 0; i < sheetObject.maxRows; i++) {
+      for (var j = 0; j < sheetObject.maxColumns; j++) {
+        var cell = sheetObject.cell(CellIndex.indexByColumnRow(columnIndex: j, rowIndex: i));
+        cell.cellStyle = rightAlignedStyle;
+      }
+    }
+
     final fileBytes = excel.save();
     if (fileBytes != null) {
       final directory = await getTemporaryDirectory();
@@ -50,9 +65,16 @@ class ExportService {
     }
   }
 
-  Future<void> exportLogsExcel(Device device, List<MaintenanceLog> logs) async {
+  Future<void> exportLogsExcel(Device device, List<MaintenanceLog> logs, String labName) async {
     var excel = Excel.createExcel();
     Sheet sheetObject = excel['Sheet1'];
+
+    final rightAlignedStyle = CellStyle(horizontalAlign: HorizontalAlign.Right);
+
+    // Title Row
+    sheetObject.appendRow([
+      TextCellValue('المختبر: $labName - الجهاز: ${device.name}'),
+    ]);
 
     // Headers
     sheetObject.appendRow([
@@ -70,10 +92,18 @@ class ExportService {
       ]);
     }
 
+    // Apply alignment
+    for (var i = 0; i < sheetObject.maxRows; i++) {
+      for (var j = 0; j < sheetObject.maxColumns; j++) {
+        var cell = sheetObject.cell(CellIndex.indexByColumnRow(columnIndex: j, rowIndex: i));
+        cell.cellStyle = rightAlignedStyle;
+      }
+    }
+
     final fileBytes = excel.save();
     if (fileBytes != null) {
       final directory = await getTemporaryDirectory();
-      final file = File('${directory.path}/device_${device.name.replaceAll(' ', '_')}_logs.xlsx');
+      final file = File('${directory.path}/${labName.replaceAll(' ', '_')}_${device.name.replaceAll(' ', '_')}_logs.xlsx');
       await file.writeAsBytes(fileBytes);
       // ignore: deprecated_member_use
       await Share.shareXFiles([XFile(file.path)], text: 'سجل صيانة: ${device.name}');
@@ -97,7 +127,7 @@ class ExportService {
         build: (context) => [
           pw.Header(
             level: 0,
-            child: pw.Text('جرد مختبر: ${lab.name}', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
+            child: pw.Text('جرد مختبر: ${lab.name}', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, font: font), textDirection: pw.TextDirection.rtl),
           ),
           pw.SizedBox(height: 20),
           pw.TableHelper.fromTextArray(
@@ -136,7 +166,7 @@ class ExportService {
     await Share.shareXFiles([XFile(file.path)], text: 'جرد مختبر: ${lab.name}');
   }
 
-  Future<void> exportLogsPdf(Device device, List<MaintenanceLog> logs) async {
+  Future<void> exportLogsPdf(Device device, List<MaintenanceLog> logs, String labName) async {
     final pdf = pw.Document();
     final font = await _getAmiriFont();
 
@@ -148,7 +178,7 @@ class ExportService {
         build: (context) => [
           pw.Header(
             level: 0,
-            child: pw.Text('سجل صيانة: ${device.name}', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
+            child: pw.Text('المختبر: $labName - الجهاز: ${device.name}', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, font: font), textDirection: pw.TextDirection.rtl),
           ),
           pw.SizedBox(height: 20),
           pw.TableHelper.fromTextArray(
@@ -175,7 +205,7 @@ class ExportService {
 
     final fileBytes = await pdf.save();
     final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/device_${device.name.replaceAll(' ', '_')}_logs.pdf');
+    final file = File('${directory.path}/${labName.replaceAll(' ', '_')}_${device.name.replaceAll(' ', '_')}_logs.pdf');
     await file.writeAsBytes(fileBytes);
     // ignore: deprecated_member_use
     await Share.shareXFiles([XFile(file.path)], text: 'سجل صيانة: ${device.name}');
