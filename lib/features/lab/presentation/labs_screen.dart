@@ -7,6 +7,7 @@ import '../data/lab_repository.dart';
 import 'lab_details_screen.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../../features/phone_directory/presentation/phone_directory_screen.dart';
+import '../../../core/widgets/global_footer.dart';
 
 final labSearchQueryProvider = StateProvider<String>((ref) => '');
 
@@ -129,6 +130,7 @@ class _LabsScreenState extends ConsumerState<LabsScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: const GlobalFooter(),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
           _showAddLabDialog(context, ref);

@@ -16,6 +16,7 @@ import '../../device/data/device_repository.dart';
 import '../../photo/data/photo_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../../core/services/export_service.dart';
+import '../../../core/widgets/global_footer.dart';
 
 final maintenanceSearchQueryProvider = StateProvider.family<String, int>((ref, deviceId) => '');
 final maintenanceDateFilterProvider = StateProvider.family<DateTime?, int>((ref, deviceId) => null);
@@ -519,6 +520,7 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
           ],
         ),
       ),
+      bottomNavigationBar: const GlobalFooter(),
       floatingActionButton: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [

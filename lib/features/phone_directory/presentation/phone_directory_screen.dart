@@ -7,6 +7,7 @@ import "package:isar/isar.dart";
 import '../../../core/models/phone_record.dart';
 import '../../../core/providers/db_provider.dart';
 import '../../../core/theme/glassmorphism.dart';
+import '../../../core/widgets/global_footer.dart';
 
 final phoneRecordsProvider = FutureProvider<List<PhoneRecord>>((ref) async {
   final isar = ref.watch(isarProvider);
@@ -163,6 +164,7 @@ class _PhoneDirectoryScreenState extends ConsumerState<PhoneDirectoryScreen> {
           ],
         ),
       ),
+      bottomNavigationBar: const GlobalFooter(),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showAddRecordDialog(context, ref),
         tooltip: 'إضافة جهة جديدة',
