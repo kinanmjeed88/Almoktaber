@@ -20,6 +20,8 @@ class ExportService {
     sheetObject.appendRow([
       TextCellValue('المختبر: ${lab.name}'),
     ]);
+    sheetObject.merge(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0), CellIndex.indexByColumnRow(columnIndex: 7, rowIndex: 0));
+    sheetObject.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0)).cellStyle = rightAlignedStyle;
 
     // Headers
     sheetObject.appendRow([
@@ -75,6 +77,8 @@ class ExportService {
     sheetObject.appendRow([
       TextCellValue('المختبر: $labName - الجهاز: ${device.name}'),
     ]);
+    sheetObject.merge(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0), CellIndex.indexByColumnRow(columnIndex: 2, rowIndex: 0));
+    sheetObject.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 0)).cellStyle = rightAlignedStyle;
 
     // Headers
     sheetObject.appendRow([
@@ -127,7 +131,15 @@ class ExportService {
         build: (context) => [
           pw.Header(
             level: 0,
-            child: pw.Text('جرد مختبر: ${lab.name}', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, font: font), textDirection: pw.TextDirection.rtl),
+            child: pw.Container(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Text(
+                'جرد مختبر: ${lab.name}',
+                style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, font: font),
+                textDirection: pw.TextDirection.rtl,
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ),
           pw.SizedBox(height: 20),
           pw.TableHelper.fromTextArray(
@@ -178,7 +190,15 @@ class ExportService {
         build: (context) => [
           pw.Header(
             level: 0,
-            child: pw.Text('المختبر: $labName - الجهاز: ${device.name}', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, font: font), textDirection: pw.TextDirection.rtl),
+            child: pw.Container(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Text(
+                'المختبر: $labName - الجهاز: ${device.name}',
+                style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold, font: font),
+                textDirection: pw.TextDirection.rtl,
+                textAlign: pw.TextAlign.right,
+              ),
+            ),
           ),
           pw.SizedBox(height: 20),
           pw.TableHelper.fromTextArray(
