@@ -6,6 +6,7 @@ import '../../core/models/device.dart';
 import '../../core/models/maintenance_log.dart';
 import '../../core/providers/db_provider.dart';
 import '../../core/theme/glassmorphism.dart';
+import '../../core/widgets/global_footer.dart';
 
 import 'package:isar/isar.dart';
 
@@ -66,6 +67,7 @@ class AnalyticsScreen extends ConsumerWidget {
         title: const Text('إحصائيات النظام'),
         centerTitle: true,
       ),
+      bottomNavigationBar: const GlobalFooter(),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(

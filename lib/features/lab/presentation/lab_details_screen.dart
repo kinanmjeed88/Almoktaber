@@ -8,6 +8,7 @@ import '../../../core/theme/glassmorphism.dart';
 import '../../../core/services/notification_service.dart';
 import '../../device/data/device_repository.dart';
 import '../../device/presentation/add_device_screen.dart';
+import '../../../core/widgets/global_footer.dart';
 import '../../maintenance/presentation/device_maintenance_screen.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../photo/data/photo_repository.dart';
@@ -58,6 +59,7 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: const GlobalFooter(),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
