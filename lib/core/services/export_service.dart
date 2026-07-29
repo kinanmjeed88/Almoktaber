@@ -31,7 +31,7 @@ class ExportService {
       TextCellValue('سعر المواد'),
       TextCellValue('رقم الهاتف'),
       TextCellValue('ملاحظات'),
-    ]);
+    ].reversed.toList());
 
     // Data
     for (var device in devices) {
@@ -44,7 +44,7 @@ class ExportService {
         DoubleCellValue(device.materialCost),
         TextCellValue(device.phoneNumber),
         TextCellValue(device.notes ?? ''),
-      ]);
+      ].reversed.toList());
     }
 
     // Apply alignment
@@ -81,7 +81,7 @@ class ExportService {
       TextCellValue('تاريخ الصيانة'),
       TextCellValue('العطل'),
       TextCellValue('الحل'),
-    ]);
+    ].reversed.toList());
 
     // Data
     for (var log in logs) {
@@ -89,7 +89,7 @@ class ExportService {
         TextCellValue(log.maintenanceDate.toLocal().toString().split(' ')[0]),
         TextCellValue(log.fault),
         TextCellValue(log.solution),
-      ]);
+      ].reversed.toList());
     }
 
     // Apply alignment
@@ -144,7 +144,7 @@ class ExportService {
               'تاريخ الإنشاء',
               'موعد الصيانة',
               'السعر',
-            ],
+            ].reversed.toList(),
             data: devices.map((device) => [
               device.name,
               device.type,
@@ -152,7 +152,7 @@ class ExportService {
               device.creationDate.toLocal().toString().split(' ')[0],
               device.nextMaintenanceDate.toLocal().toString().split(' ')[0],
               device.materialCost.toString(),
-            ]).toList(),
+            ].reversed.toList()).toList(),
           ),
         ],
       ),
@@ -192,12 +192,12 @@ class ExportService {
               'تاريخ الصيانة',
               'العطل',
               'الحل',
-            ],
+            ].reversed.toList(),
             data: logs.map((log) => [
               log.maintenanceDate.toLocal().toString().split(' ')[0],
               log.fault,
               log.solution,
-            ]).toList(),
+            ].reversed.toList()).toList(),
           ),
         ],
       ),
