@@ -1,4 +1,4 @@
-package com.example.lab_management
+package com.techtouch.almoktaber
 
 import io.flutter.embedding.android.FlutterActivity
 
