@@ -8,16 +8,18 @@ import '../../../core/models/photo_record.dart';
 import '../../../core/models/device.dart';
 import '../../../core/providers/db_provider.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/services/app_logger.dart';
 
 final maintenanceRepositoryProvider = Provider<MaintenanceRepository>((ref) {
   final isar = ref.watch(isarProvider);
   return MaintenanceRepository(isar);
 });
 
-final maintenanceLogsByDeviceProvider = FutureProvider.family<List<MaintenanceLog>, int>((ref, deviceId) async {
-  final repository = ref.watch(maintenanceRepositoryProvider);
-  return repository.getLogsByDeviceId(deviceId);
-});
+final maintenanceLogsByDeviceProvider =
+    FutureProvider.family<List<MaintenanceLog>, int>((ref, deviceId) async {
+      final repository = ref.watch(maintenanceRepositoryProvider);
+      return repository.getLogsByDeviceId(deviceId);
+    });
 
 class MaintenanceRepository {
   final Isar isar;
@@ -65,21 +67,43 @@ class MaintenanceRepository {
   }
 
   Future<void> deleteLog(int id) async {
+    final imagePaths = <String>[];
+
     await isar.writeTxn(() async {
-      final photos = await isar.photoRecords.filter().maintenanceLog((q) => q.idEqualTo(id)).findAll();
-      for (var photo in photos) {
-        if (File(photo.imagePath).existsSync()) {
-          File(photo.imagePath).deleteSync();
-        }
-      }
+      final photos = await isar.photoRecords
+          .filter()
+          .maintenanceLog((q) => q.idEqualTo(id))
+          .findAll();
+      imagePaths.addAll(photos.map((photo) => photo.imagePath));
       if (photos.isNotEmpty) {
-        await isar.photoRecords.deleteAll(photos.map((e) => e.id).toList());
+        await isar.photoRecords.deleteAll(
+          photos.map((photo) => photo.id).toList(),
+        );
       }
       await isar.maintenanceLogs.delete(id);
     });
+
+    for (final imagePath in imagePaths) {
+      try {
+        final file = File(imagePath);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (error, stackTrace) {
+        appLogger.warning(
+          'Unable to delete maintenance photo after database commit',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
   }
 
   Future<List<MaintenanceLog>> getLogsByDeviceId(int deviceId) async {
-    return await isar.maintenanceLogs.filter().device((q) => q.idEqualTo(deviceId)).sortByMaintenanceDateDesc().findAll();
+    return await isar.maintenanceLogs
+        .filter()
+        .device((q) => q.idEqualTo(deviceId))
+        .sortByMaintenanceDateDesc()
+        .findAll();
   }
 }

@@ -9,6 +9,8 @@ import "../../../core/models/photo_record.dart";
 
 import "../../photo/data/photo_repository.dart";
 import '../../../core/models/device.dart';
+import '../../../core/services/form_validators.dart';
+import '../../../core/services/maintenance_schedule_policy.dart';
 import '../../../core/models/lab.dart';
 import '../data/device_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
@@ -36,7 +38,8 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
   final _notesController = TextEditingController();
 
   DateTime _creationDate = DateTime.now();
-  DateTime _nextMaintenanceDate = DateTime.now().add(const Duration(days: 30));
+  DateTime _nextMaintenanceDate = MaintenanceSchedulePolicy()
+      .nextMaintenanceAfter(DateTime.now());
   File? _selectedImage;
   PhotoRecord? _existingPhoto;
   bool _isSaving = false;
@@ -114,116 +117,126 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
 
   void _saveDevice() async {
     if (_isSaving) return;
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isSaving = true);
-      late final DeviceSaveResult saveResult;
-      try {
-        if (widget.device != null) {
-          widget.device!.name = _nameController.text;
-          widget.device!.type = _typeController.text;
-          widget.device!.quantity = int.tryParse(_quantityController.text) ?? 1;
-          widget.device!.phoneNumber = _phoneController.text;
-          widget.device!.materialCost =
-              double.tryParse(_materialCostController.text) ?? 0.0;
-          widget.device!.testsCount =
-              int.tryParse(_testsCountController.text) ?? 0;
-          widget.device!.creationDate = _creationDate;
-          widget.device!.nextMaintenanceDate = _nextMaintenanceDate;
-          widget.device!.notes = _notesController.text.isEmpty
-              ? null
-              : _notesController.text;
+    if (!_formKey.currentState!.validate()) return;
+    final schedulePolicy = const MaintenanceSchedulePolicy();
+    if (!schedulePolicy.isInFuture(_nextMaintenanceDate)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'يرجى اختيار موعد صيانة مستقبلي عند الساعة 09:00 أو بعده.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() => _isSaving = true);
+    late final DeviceSaveResult saveResult;
+    try {
+      if (widget.device != null) {
+        widget.device!.name = _nameController.text;
+        widget.device!.type = _typeController.text;
+        widget.device!.quantity = int.tryParse(_quantityController.text) ?? 1;
+        widget.device!.phoneNumber = _phoneController.text;
+        widget.device!.materialCost =
+            double.tryParse(_materialCostController.text) ?? 0.0;
+        widget.device!.testsCount =
+            int.tryParse(_testsCountController.text) ?? 0;
+        widget.device!.creationDate = _creationDate;
+        widget.device!.nextMaintenanceDate = _nextMaintenanceDate;
+        widget.device!.notes = _notesController.text.isEmpty
+            ? null
+            : _notesController.text;
 
-          PhotoRecord? newPhoto;
-          if (_selectedImage != null &&
-              (_existingPhoto == null ||
-                  _selectedImage!.path != _existingPhoto!.imagePath)) {
-            final directory = await getApplicationDocumentsDirectory();
-            final imageId = const Uuid().v4();
-            final String path = '${directory.path}/$imageId.jpg';
-            final savedImage = await _selectedImage!.copy(path);
-            newPhoto = PhotoRecord(
-              imagePath: savedImage.path,
-              note: 'صورة الجهاز: ${widget.device!.name}',
-            );
-          }
-          saveResult = await ref
-              .read(deviceRepositoryProvider)
-              .updateDeviceWithPhoto(
-                widget.device!,
-                newPhoto,
-                (_selectedImage != null &&
-                        _selectedImage!.path != _existingPhoto?.imagePath)
-                    ? _existingPhoto
-                    : null,
-              );
-          _savedDeviceId = widget.device!.id;
-        } else {
-          final newDevice = Device(
-            name: _nameController.text,
-            type: _typeController.text,
-            quantity: int.tryParse(_quantityController.text) ?? 1,
-            phoneNumber: _phoneController.text,
-            materialCost: double.tryParse(_materialCostController.text) ?? 0.0,
-            testsCount: int.tryParse(_testsCountController.text) ?? 0,
-            creationDate: _creationDate,
-            nextMaintenanceDate: _nextMaintenanceDate,
-            notes: _notesController.text.isEmpty ? null : _notesController.text,
+        PhotoRecord? newPhoto;
+        if (_selectedImage != null &&
+            (_existingPhoto == null ||
+                _selectedImage!.path != _existingPhoto!.imagePath)) {
+          final directory = await getApplicationDocumentsDirectory();
+          final imageId = const Uuid().v4();
+          final String path = '${directory.path}/$imageId.jpg';
+          final savedImage = await _selectedImage!.copy(path);
+          newPhoto = PhotoRecord(
+            imagePath: savedImage.path,
+            note: 'صورة الجهاز: ${widget.device!.name}',
           );
-
-          PhotoRecord? newPhoto;
-          if (_selectedImage != null) {
-            final directory = await getApplicationDocumentsDirectory();
-            final imageId = const Uuid().v4();
-            final String path = '${directory.path}/$imageId.jpg';
-            final savedImage = await _selectedImage!.copy(path);
-            newPhoto = PhotoRecord(
-              imagePath: savedImage.path,
-              note: 'صورة الجهاز: ${newDevice.name}',
+        }
+        saveResult = await ref
+            .read(deviceRepositoryProvider)
+            .updateDeviceWithPhoto(
+              widget.device!,
+              newPhoto,
+              (_selectedImage != null &&
+                      _selectedImage!.path != _existingPhoto?.imagePath)
+                  ? _existingPhoto
+                  : null,
             );
-          }
+        _savedDeviceId = widget.device!.id;
+      } else {
+        final newDevice = Device(
+          name: _nameController.text,
+          type: _typeController.text,
+          quantity: int.tryParse(_quantityController.text) ?? 1,
+          phoneNumber: _phoneController.text,
+          materialCost: double.tryParse(_materialCostController.text) ?? 0.0,
+          testsCount: int.tryParse(_testsCountController.text) ?? 0,
+          creationDate: _creationDate,
+          nextMaintenanceDate: _nextMaintenanceDate,
+          notes: _notesController.text.isEmpty ? null : _notesController.text,
+        );
 
-          saveResult = await ref
-              .read(deviceRepositoryProvider)
-              .addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
-          _savedDeviceId = newDevice.id;
+        PhotoRecord? newPhoto;
+        if (_selectedImage != null) {
+          final directory = await getApplicationDocumentsDirectory();
+          final imageId = const Uuid().v4();
+          final String path = '${directory.path}/$imageId.jpg';
+          final savedImage = await _selectedImage!.copy(path);
+          newPhoto = PhotoRecord(
+            imagePath: savedImage.path,
+            note: 'صورة الجهاز: ${newDevice.name}',
+          );
         }
 
-        ref.invalidate(devicesByLabProvider(widget.lab.id));
-        if (widget.device != null) {
-          ref.invalidate(photosByDeviceProvider(widget.device!.id));
-        }
-        ref.invalidate(analyticsProvider);
-        ref.invalidate(phoneRecordsProvider);
+        saveResult = await ref
+            .read(deviceRepositoryProvider)
+            .addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
+        _savedDeviceId = newDevice.id;
+      }
 
-        if (!saveResult.notification.isSuccess) {
-          if (mounted) {
-            setState(() => _isSaving = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(saveResult.userMessage),
-                action: SnackBarAction(
-                  label: 'إعادة المحاولة',
-                  onPressed: () => _retryNotification(_savedDeviceId ?? 0),
-                ),
+      ref.invalidate(devicesByLabProvider(widget.lab.id));
+      if (widget.device != null) {
+        ref.invalidate(photosByDeviceProvider(widget.device!.id));
+      }
+      ref.invalidate(analyticsProvider);
+      ref.invalidate(phoneRecordsProvider);
+
+      if (!saveResult.notification.isSuccess) {
+        if (mounted) {
+          setState(() => _isSaving = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(saveResult.userMessage),
+              action: SnackBarAction(
+                label: 'إعادة المحاولة',
+                onPressed: () => _retryNotification(_savedDeviceId ?? 0),
               ),
-            );
-          }
-          return;
+            ),
+          );
         }
+        return;
+      }
 
-        if (mounted) {
-          Navigator.pop(context);
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(saveResult.userMessage)));
-        }
-      } catch (e) {
-        setState(() => _isSaving = false);
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
-        }
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(saveResult.userMessage)));
+      }
+    } catch (e) {
+      setState(() => _isSaving = false);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
       }
     }
   }
@@ -276,9 +289,10 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                       context,
                     ).colorScheme.onSurface.withValues(alpha: 0.1),
                   ),
-                  validator: (value) => value == null || value.isEmpty
-                      ? 'يرجى إدخال اسم الجهاز'
-                      : null,
+                  validator: (value) => FormValidators.requiredText(
+                    value,
+                    fieldName: 'اسم الجهاز',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -290,9 +304,10 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                       context,
                     ).colorScheme.onSurface.withValues(alpha: 0.1),
                   ),
-                  validator: (value) => value == null || value.isEmpty
-                      ? 'يرجى إدخال نوع الجهاز'
-                      : null,
+                  validator: (value) => FormValidators.requiredText(
+                    value,
+                    fieldName: 'نوع الجهاز',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -305,6 +320,8 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                     ).colorScheme.onSurface.withValues(alpha: 0.1),
                   ),
                   keyboardType: TextInputType.number,
+                  validator: (value) =>
+                      FormValidators.positiveInteger(value, fieldName: 'العدد'),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -317,6 +334,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                     ).colorScheme.onSurface.withValues(alpha: 0.1),
                   ),
                   keyboardType: TextInputType.phone,
+                  validator: FormValidators.optionalPhone,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -331,6 +349,10 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  validator: (value) => FormValidators.nonNegativeDecimal(
+                    value,
+                    fieldName: 'سعر المواد',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
@@ -343,6 +365,10 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                     ).colorScheme.onSurface.withValues(alpha: 0.1),
                   ),
                   keyboardType: TextInputType.number,
+                  validator: (value) => FormValidators.nonNegativeInteger(
+                    value,
+                    fieldName: 'عدد الفحوصات',
+                  ),
                 ),
                 const SizedBox(height: 12),
                 ListTile(
@@ -385,7 +411,10 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                   onTap: () => _selectDate(
                     context,
                     _nextMaintenanceDate,
-                    (date) => setState(() => _nextMaintenanceDate = date),
+                    (date) => setState(
+                      () => _nextMaintenanceDate =
+                          const MaintenanceSchedulePolicy().atDefaultTime(date),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

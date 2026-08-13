@@ -15,6 +15,7 @@ import '../../device/data/device_repository.dart';
 import '../../photo/data/photo_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../../core/services/export_service.dart';
+import '../../../core/services/maintenance_schedule_policy.dart';
 import '../../../core/widgets/global_footer.dart';
 
 final maintenanceSearchQueryProvider = StateProvider.family<String, int>((ref, deviceId) => '');
@@ -174,8 +175,9 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                     );
                   }
 
-                  // Update device next maintenance date
-                  final nextDate = DateTime.now().add(const Duration(days: 30));
+                  // تحسب سياسة المجال موعد الصيانة التالي بدلاً من تثبيت السياسة داخل الواجهة.
+                  final nextDate = const MaintenanceSchedulePolicy()
+                      .nextMaintenanceAfter(selectedDate);
                   widget.device.nextMaintenanceDate = nextDate;
 
                   PhotoRecord? newPhoto;

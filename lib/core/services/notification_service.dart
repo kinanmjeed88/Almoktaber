@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/device.dart';
+import 'app_logger.dart';
 
 enum NotificationScheduleStatus {
   scheduledExact,
@@ -130,8 +130,11 @@ class NotificationService {
 
       _initialized = true;
     } catch (error, stackTrace) {
-      debugPrint('Notification initialization failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
+      appLogger.error(
+        'Notification initialization failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       rethrow;
     }
   }
@@ -294,8 +297,11 @@ class NotificationService {
         scheduledIds: List.unmodifiable(scheduledIds),
       );
     } catch (error, stackTrace) {
-      debugPrint('Notification scheduling failed: $error');
-      debugPrintStack(stackTrace: stackTrace);
+      appLogger.error(
+        'Notification scheduling failed',
+        error: error,
+        stackTrace: stackTrace,
+      );
       await _cancelIds(scheduledIds);
       return NotificationScheduleResult(
         status: NotificationScheduleStatus.failed,

@@ -8,7 +8,10 @@ import '../../../core/models/device.dart';
 import '../../../core/models/maintenance_log.dart';
 import '../../../core/models/phone_record.dart';
 import '../../../core/models/photo_record.dart';
+import '../../../core/models/notification_sync_record.dart';
 import '../../../core/providers/db_provider.dart';
+import '../../../core/services/app_logger.dart';
+import '../../../core/services/notification_service.dart';
 
 final labRepositoryProvider = Provider<LabRepository>((ref) {
   final isar = ref.watch(isarProvider);
@@ -35,10 +38,16 @@ class LabRepository {
     await isar.writeTxn(() async {
       await isar.labs.put(lab);
 
-      final devices = await isar.devices.filter().lab((q) => q.idEqualTo(lab.id)).findAll();
+      final devices = await isar.devices
+          .filter()
+          .lab((q) => q.idEqualTo(lab.id))
+          .findAll();
       for (var device in devices) {
         if (device.phoneNumber.isNotEmpty) {
-          var existingRecord = await isar.phoneRecords.filter().phoneNumberEqualTo(device.phoneNumber).findFirst();
+          var existingRecord = await isar.phoneRecords
+              .filter()
+              .phoneNumberEqualTo(device.phoneNumber)
+              .findFirst();
           if (existingRecord != null) {
             existingRecord.labName = lab.name;
             existingRecord.province = lab.location;
@@ -57,34 +66,101 @@ class LabRepository {
   }
 
   Future<void> deleteLab(int id) async {
+    final deviceIds = <int>[];
+    final imagePaths = <String>[];
+    var labWasDeleted = false;
+
     await isar.writeTxn(() async {
       final lab = await isar.labs.get(id);
-      if (lab != null) {
-        final devices = await isar.devices.filter().lab((q) => q.idEqualTo(id)).findAll();
-        for (var device in devices) {
-          final photos = await isar.photoRecords.filter().device((q) => q.idEqualTo(device.id)).findAll();
-          for (var photo in photos) {
-            if (File(photo.imagePath).existsSync()) {
-              File(photo.imagePath).deleteSync();
-            }
-          }
-          if (photos.isNotEmpty) {
-            await isar.photoRecords.deleteAll(photos.map((e) => e.id).toList());
-          }
+      if (lab == null) return;
 
-          final logs = await isar.maintenanceLogs.filter().device((q) => q.idEqualTo(device.id)).findAll();
-          if (logs.isNotEmpty) {
-             await isar.maintenanceLogs.deleteAll(logs.map((e) => e.id).toList());
-          }
+      final devices = await isar.devices
+          .filter()
+          .lab((query) => query.idEqualTo(id))
+          .findAll();
+      deviceIds.addAll(devices.map((device) => device.id));
+
+      for (final device in devices) {
+        final photos = await isar.photoRecords
+            .filter()
+            .device((query) => query.idEqualTo(device.id))
+            .findAll();
+        imagePaths.addAll(photos.map((photo) => photo.imagePath));
+        if (photos.isNotEmpty) {
+          await isar.photoRecords.deleteAll(
+            photos.map((photo) => photo.id).toList(),
+          );
         }
 
-        if (devices.isNotEmpty) {
-          await isar.devices.deleteAll(devices.map((e) => e.id).toList());
+        final logs = await isar.maintenanceLogs
+            .filter()
+            .device((query) => query.idEqualTo(device.id))
+            .findAll();
+        if (logs.isNotEmpty) {
+          await isar.maintenanceLogs.deleteAll(
+            logs.map((log) => log.id).toList(),
+          );
         }
 
-        await isar.labs.delete(id);
+        final syncRecord = await isar.notificationSyncRecords
+            .filter()
+            .deviceIdEqualTo(device.id)
+            .findFirst();
+        if (syncRecord != null) {
+          await isar.notificationSyncRecords.delete(syncRecord.id);
+        }
+
+        final devicePhoneRecords = await isar.phoneRecords
+            .filter()
+            .deviceIdEqualTo(device.id)
+            .findAll();
+        for (final phoneRecord in devicePhoneRecords) {
+          if (phoneRecord.source == 'device') {
+            await isar.phoneRecords.delete(phoneRecord.id);
+          } else {
+            phoneRecord.orphaned = true;
+            phoneRecord.deviceId = null;
+            phoneRecord.labId = null;
+            await isar.phoneRecords.put(phoneRecord);
+          }
+        }
       }
+
+      if (deviceIds.isNotEmpty) {
+        await isar.devices.deleteAll(deviceIds);
+      }
+      await isar.labs.delete(id);
+      labWasDeleted = true;
     });
+
+    if (!labWasDeleted) return;
+
+    for (final deviceId in deviceIds) {
+      try {
+        await NotificationService().cancelDeviceNotifications(deviceId);
+      } catch (error, stackTrace) {
+        appLogger.warning(
+          'Unable to cancel notifications after lab deletion',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+
+    for (final imagePath in imagePaths) {
+      try {
+        final file = File(imagePath);
+        if (await file.exists()) {
+          await file.delete();
+        }
+      } catch (error, stackTrace) {
+        appLogger.warning(
+          'Unable to delete lab asset after database commit',
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
   }
 
   Future<List<Lab>> getAllLabs() async {
@@ -96,14 +172,14 @@ class LabRepository {
   }
 
   Future<void> clearAll() async {
-      await isar.writeTxn(() async {
-          await isar.labs.clear();
-      });
+    await isar.writeTxn(() async {
+      await isar.labs.clear();
+    });
   }
 
   Future<void> putAll(List<Lab> labs) async {
-      await isar.writeTxn(() async {
-          await isar.labs.putAll(labs);
-      });
+    await isar.writeTxn(() async {
+      await isar.labs.putAll(labs);
+    });
   }
 }
