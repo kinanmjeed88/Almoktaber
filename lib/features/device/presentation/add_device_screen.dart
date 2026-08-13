@@ -13,7 +13,6 @@ import '../../../core/models/lab.dart';
 import '../data/device_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../phone_directory/presentation/phone_directory_screen.dart';
-import '../../../core/services/notification_service.dart';
 
 class AddDeviceScreen extends ConsumerStatefulWidget {
   final Lab lab;
@@ -41,6 +40,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
   File? _selectedImage;
   PhotoRecord? _existingPhoto;
   bool _isSaving = false;
+  int? _savedDeviceId;
 
   @override
   void initState() {
@@ -62,7 +62,9 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
 
   Future<void> _loadExistingPhoto() async {
     if (widget.device != null) {
-      final photos = await ref.read(photoRepositoryProvider).getPhotosByDeviceId(widget.device!.id);
+      final photos = await ref
+          .read(photoRepositoryProvider)
+          .getPhotosByDeviceId(widget.device!.id);
       if (photos.isNotEmpty) {
         setState(() {
           _existingPhoto = photos.first;
@@ -94,7 +96,11 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
     }
   }
 
-  Future<void> _selectDate(BuildContext context, DateTime initialDate, ValueChanged<DateTime> onDateSelected) async {
+  Future<void> _selectDate(
+    BuildContext context,
+    DateTime initialDate,
+    ValueChanged<DateTime> onDateSelected,
+  ) async {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: initialDate,
@@ -110,21 +116,27 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
     if (_isSaving) return;
     if (_formKey.currentState!.validate()) {
       setState(() => _isSaving = true);
-      late final NotificationScheduleResult notificationResult;
+      late final DeviceSaveResult saveResult;
       try {
         if (widget.device != null) {
           widget.device!.name = _nameController.text;
           widget.device!.type = _typeController.text;
           widget.device!.quantity = int.tryParse(_quantityController.text) ?? 1;
           widget.device!.phoneNumber = _phoneController.text;
-          widget.device!.materialCost = double.tryParse(_materialCostController.text) ?? 0.0;
-          widget.device!.testsCount = int.tryParse(_testsCountController.text) ?? 0;
+          widget.device!.materialCost =
+              double.tryParse(_materialCostController.text) ?? 0.0;
+          widget.device!.testsCount =
+              int.tryParse(_testsCountController.text) ?? 0;
           widget.device!.creationDate = _creationDate;
           widget.device!.nextMaintenanceDate = _nextMaintenanceDate;
-          widget.device!.notes = _notesController.text.isEmpty ? null : _notesController.text;
+          widget.device!.notes = _notesController.text.isEmpty
+              ? null
+              : _notesController.text;
 
           PhotoRecord? newPhoto;
-          if (_selectedImage != null && (_existingPhoto == null || _selectedImage!.path != _existingPhoto!.imagePath)) {
+          if (_selectedImage != null &&
+              (_existingPhoto == null ||
+                  _selectedImage!.path != _existingPhoto!.imagePath)) {
             final directory = await getApplicationDocumentsDirectory();
             final imageId = const Uuid().v4();
             final String path = '${directory.path}/$imageId.jpg';
@@ -134,7 +146,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
               note: 'صورة الجهاز: ${widget.device!.name}',
             );
           }
-          notificationResult = await ref
+          saveResult = await ref
               .read(deviceRepositoryProvider)
               .updateDeviceWithPhoto(
                 widget.device!,
@@ -144,10 +156,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                     ? _existingPhoto
                     : null,
               );
-          if (!notificationResult.isSuccess) {
-            throw StateError(notificationResult.message);
-          }
-
+          _savedDeviceId = widget.device!.id;
         } else {
           final newDevice = Device(
             name: _nameController.text,
@@ -173,12 +182,10 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
             );
           }
 
-          notificationResult = await ref
+          saveResult = await ref
               .read(deviceRepositoryProvider)
               .addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
-          if (!notificationResult.isSuccess) {
-            throw StateError(notificationResult.message);
-          }
+          _savedDeviceId = newDevice.id;
         }
 
         ref.invalidate(devicesByLabProvider(widget.lab.id));
@@ -188,34 +195,70 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
         ref.invalidate(analyticsProvider);
         ref.invalidate(phoneRecordsProvider);
 
+        if (!saveResult.notification.isSuccess) {
+          if (mounted) {
+            setState(() => _isSaving = false);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(saveResult.userMessage),
+                action: SnackBarAction(
+                  label: 'إعادة المحاولة',
+                  onPressed: () => _retryNotification(_savedDeviceId ?? 0),
+                ),
+              ),
+            );
+          }
+          return;
+        }
+
         if (mounted) {
           Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('تم الحفظ بنجاح. ${notificationResult.message}')),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(saveResult.userMessage)));
         }
       } catch (e) {
         setState(() => _isSaving = false);
         if (mounted) {
-           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
         }
       }
     }
   }
 
+  Future<void> _retryNotification(int deviceId) async {
+    if (deviceId <= 0 || _isSaving) return;
+    setState(() => _isSaving = true);
+    final result = await ref
+        .read(deviceRepositoryProvider)
+        .retryNotificationSync(deviceId);
+    ref.invalidate(notificationSyncByDeviceProvider(deviceId));
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.isSuccess ? 'تمت إعادة جدولة إشعار الصيانة.' : result.message,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('إضافة جهاز'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('إضافة جهاز'), centerTitle: true),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Theme.of(context).colorScheme.surface, Theme.of(context).colorScheme.surface.withValues(alpha: 0.8)],
+            colors: [
+              Theme.of(context).colorScheme.surface,
+              Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
+            ],
           ),
         ),
         child: Padding(
@@ -226,64 +269,133 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
               children: [
                 TextFormField(
                   controller: _nameController,
-                  decoration: InputDecoration(labelText: 'اسم الجهاز', filled: true, fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
-                  validator: (value) => value == null || value.isEmpty ? 'يرجى إدخال اسم الجهاز' : null,
+                  decoration: InputDecoration(
+                    labelText: 'اسم الجهاز',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'يرجى إدخال اسم الجهاز'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _typeController,
-                  decoration: InputDecoration(labelText: 'نوع الجهاز', filled: true, fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
-                  validator: (value) => value == null || value.isEmpty ? 'يرجى إدخال نوع الجهاز' : null,
+                  decoration: InputDecoration(
+                    labelText: 'نوع الجهاز',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                  validator: (value) => value == null || value.isEmpty
+                      ? 'يرجى إدخال نوع الجهاز'
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _quantityController,
-                  decoration: InputDecoration(labelText: 'العدد', filled: true, fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
+                  decoration: InputDecoration(
+                    labelText: 'العدد',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _phoneController,
-                  decoration: InputDecoration(labelText: 'رقم الهاتف', filled: true, fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
+                  decoration: InputDecoration(
+                    labelText: 'رقم الهاتف',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
                   keyboardType: TextInputType.phone,
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _materialCostController,
-                  decoration: InputDecoration(labelText: 'سعر المواد', filled: true, fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: 'سعر المواد',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _testsCountController,
-                  decoration: InputDecoration(labelText: 'عدد الفحوصات', filled: true, fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
+                  decoration: InputDecoration(
+                    labelText: 'عدد الفحوصات',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 12),
                 ListTile(
-                  tileColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
+                  tileColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.1),
                   title: const Text('تاريخ الإنشاء'),
-                  subtitle: Text(_creationDate.toLocal().toString().split(' ')[0]),
+                  subtitle: Text(
+                    _creationDate.toLocal().toString().split(' ')[0],
+                  ),
                   trailing: const Icon(Icons.calendar_today),
-                  onTap: () => _selectDate(context, _creationDate, (date) => setState(() => _creationDate = date)),
+                  onTap: () => _selectDate(
+                    context,
+                    _creationDate,
+                    (date) => setState(() => _creationDate = date),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _notesController,
-                  decoration: InputDecoration(labelText: 'الملاحظات', filled: true, fillColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1)),
+                  decoration: InputDecoration(
+                    labelText: 'الملاحظات',
+                    filled: true,
+                    fillColor: Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: 0.1),
+                  ),
                   maxLines: 3,
                 ),
                 const SizedBox(height: 12),
                 ListTile(
-                  tileColor: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1),
+                  tileColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.1),
                   title: const Text('موعد الصيانة الدورية'),
-                  subtitle: Text(_nextMaintenanceDate.toLocal().toString().split(' ')[0]),
+                  subtitle: Text(
+                    _nextMaintenanceDate.toLocal().toString().split(' ')[0],
+                  ),
                   trailing: const Icon(Icons.calendar_today),
-                  onTap: () => _selectDate(context, _nextMaintenanceDate, (date) => setState(() => _nextMaintenanceDate = date)),
+                  onTap: () => _selectDate(
+                    context,
+                    _nextMaintenanceDate,
+                    (date) => setState(() => _nextMaintenanceDate = date),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 if (_selectedImage != null)
-                  Image.file(_selectedImage!, cacheHeight: 450, height: 150, fit: BoxFit.cover),
+                  Image.file(
+                    _selectedImage!,
+                    cacheHeight: 450,
+                    height: 150,
+                    fit: BoxFit.cover,
+                  ),
                 ElevatedButton.icon(
                   onPressed: _pickImage,
                   icon: const Icon(Icons.image),
@@ -298,7 +410,10 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                   ),
-                  child: Text(_isSaving ? 'جارٍ الحفظ...' : 'حفظ الجهاز', style: const TextStyle(fontSize: 18)),
+                  child: Text(
+                    _isSaving ? 'جارٍ الحفظ...' : 'حفظ الجهاز',
+                    style: const TextStyle(fontSize: 18),
+                  ),
                 ),
               ],
             ),
