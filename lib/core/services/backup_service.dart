@@ -72,9 +72,9 @@ class BackupService {
       await Share.shareXFiles([XFile(file.path)], text: 'نسخة احتياطية من بيانات المختبر');
   }
 
-  Future<void> importData(String filePath) async {
+  Future<bool> importData(String filePath) async {
     final file = File(filePath);
-    if (!await file.exists()) return;
+    if (!await file.exists()) return false;
 
     final jsonString = await file.readAsString();
     final data = jsonDecode(jsonString) as Map<String, dynamic>;
@@ -188,5 +188,6 @@ class BackupService {
         }
       }
     });
+    return true;
   }
 }

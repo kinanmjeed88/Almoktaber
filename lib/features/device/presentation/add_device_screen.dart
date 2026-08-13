@@ -110,6 +110,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
     if (_isSaving) return;
     if (_formKey.currentState!.validate()) {
       setState(() => _isSaving = true);
+      late final NotificationScheduleResult notificationResult;
       try {
         if (widget.device != null) {
           widget.device!.name = _nameController.text;
@@ -133,13 +134,19 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
               note: 'صورة الجهاز: ${widget.device!.name}',
             );
           }
-          await ref.read(deviceRepositoryProvider).updateDeviceWithPhoto(widget.device!, newPhoto, (_selectedImage != null && _selectedImage!.path != _existingPhoto?.imagePath) ? _existingPhoto : null);
-          await NotificationService().scheduleMaintenanceNotification(
-            id: widget.device!.id,
-            title: widget.device!.name,
-            body: 'تذكير: جهاز ${widget.device!.name} في مختبر ${widget.lab.name} يحتاج إلى صيانة غداً',
-            scheduledDate: widget.device!.nextMaintenanceDate,
-          );
+          notificationResult = await ref
+              .read(deviceRepositoryProvider)
+              .updateDeviceWithPhoto(
+                widget.device!,
+                newPhoto,
+                (_selectedImage != null &&
+                        _selectedImage!.path != _existingPhoto?.imagePath)
+                    ? _existingPhoto
+                    : null,
+              );
+          if (!notificationResult.isSuccess) {
+            throw StateError(notificationResult.message);
+          }
 
         } else {
           final newDevice = Device(
@@ -166,13 +173,12 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
             );
           }
 
-          await ref.read(deviceRepositoryProvider).addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
-          await NotificationService().scheduleMaintenanceNotification(
-            id: newDevice.id,
-            title: newDevice.name,
-            body: 'تذكير: جهاز ${newDevice.name} في مختبر ${widget.lab.name} يحتاج إلى صيانة غداً',
-            scheduledDate: newDevice.nextMaintenanceDate,
-          );
+          notificationResult = await ref
+              .read(deviceRepositoryProvider)
+              .addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
+          if (!notificationResult.isSuccess) {
+            throw StateError(notificationResult.message);
+          }
         }
 
         ref.invalidate(devicesByLabProvider(widget.lab.id));
@@ -184,7 +190,9 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
 
         if (mounted) {
           Navigator.pop(context);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم الحفظ بنجاح')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('تم الحفظ بنجاح. ${notificationResult.message}')),
+          );
         }
       } catch (e) {
         setState(() => _isSaving = false);

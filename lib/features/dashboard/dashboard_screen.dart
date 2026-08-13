@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:isar/isar.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'package:file_picker/file_picker.dart';
 
@@ -11,6 +13,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/services/backup_service.dart';
 import "../phone_directory/presentation/phone_directory_screen.dart";
 import '../../core/providers/db_provider.dart';
+import '../../core/models/device.dart';
 import '../../core/widgets/global_footer.dart';
 import '../device/data/device_repository.dart';
 import '../photo/data/photo_repository.dart';
@@ -31,8 +34,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      NotificationService().requestPermissions();
+      _requestNotificationPermissions();
     });
+  }
+
+  Future<void> _requestNotificationPermissions() async {
+    try {
+      final result = await NotificationService().requestPermissions();
+      if (!mounted || result.isFullyGranted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(result.userMessage),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: 'الإعدادات',
+            onPressed: () {
+              openAppSettings();
+            },
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تهيئة صلاحيات الإشعارات: $error')),
+      );
+    }
   }
 
   @override
@@ -81,7 +109,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           _isRestoring = true;
                         });
                         final isar = ref.read(isarProvider);
-                        await BackupService(isar).importData(result.files.single.path!);
+                        final imported = await BackupService(isar).importData(result.files.single.path!);
+                        if (!imported) {
+                          throw StateError('ملف النسخة الاحتياطية غير موجود.');
+                        }
+
+                        final rescheduleResult = await NotificationService()
+                            .rescheduleMaintenanceNotifications(
+                          await isar.devices.where().findAll(),
+                        );
 
                         ref.invalidate(labsProvider);
                         ref.invalidate(analyticsProvider);
@@ -93,7 +129,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ref.invalidate(refreshProvider);
 
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت استعادة البيانات بنجاح')));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(rescheduleResult.userMessage)),
+                          );
                         }
                       }
                     } catch (e) {

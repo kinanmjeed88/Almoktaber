@@ -7,6 +7,7 @@ import '../../../core/models/maintenance_log.dart';
 import '../../../core/models/photo_record.dart';
 import '../../../core/models/device.dart';
 import '../../../core/providers/db_provider.dart';
+import '../../../core/services/notification_service.dart';
 
 final maintenanceRepositoryProvider = Provider<MaintenanceRepository>((ref) {
   final isar = ref.watch(isarProvider);
@@ -23,7 +24,11 @@ class MaintenanceRepository {
 
   MaintenanceRepository(this.isar);
 
-  Future<void> saveFullMaintenance(MaintenanceLog log, Device device, {PhotoRecord? photo}) async {
+  Future<NotificationScheduleResult> saveFullMaintenance(
+    MaintenanceLog log,
+    Device device, {
+    PhotoRecord? photo,
+  }) async {
     await isar.writeTxn(() async {
       await isar.maintenanceLogs.put(log);
       await isar.devices.put(device);
@@ -35,6 +40,13 @@ class MaintenanceRepository {
         await photo.maintenanceLog.save();
       }
     });
+
+    return NotificationService().scheduleMaintenanceNotification(
+      id: device.id,
+      title: 'تذكير بصيانة: ${device.name}',
+      body: 'حان موعد الصيانة الدورية للجهاز.',
+      scheduledDate: device.nextMaintenanceDate,
+    );
   }
 
   Future<void> addLog(MaintenanceLog log, Device device) async {
