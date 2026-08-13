@@ -9,7 +9,6 @@ import "../../photo/presentation/full_screen_image_viewer.dart";
 import '../../../core/models/device.dart';
 import '../../../core/models/maintenance_log.dart';
 import '../../../core/models/photo_record.dart';
-import '../../../core/services/notification_service.dart';
 import '../../../core/theme/glassmorphism.dart';
 import '../data/maintenance_repository.dart';
 import '../../device/data/device_repository.dart';
@@ -197,19 +196,16 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
                   }
 
                   // Execute single-transaction save
-                  await ref.read(maintenanceRepositoryProvider).saveFullMaintenance(
-                    targetLog,
-                    widget.device,
-                    photo: newPhoto,
-                  );
-
-                  // Reschedule notification
-                  await NotificationService().scheduleMaintenanceNotification(
-                      id: widget.device.id,
-                      title: 'تذكير بصيانة: ${widget.device.name}',
-                      body: 'حان موعد الصيانة الدورية للجهاز.',
-                      scheduledDate: nextDate,
-                  );
+                  final notificationResult = await ref
+                      .read(maintenanceRepositoryProvider)
+                      .saveFullMaintenance(
+                        targetLog,
+                        widget.device,
+                        photo: newPhoto,
+                      );
+                  if (!notificationResult.isSuccess) {
+                    throw StateError(notificationResult.message);
+                  }
 
                   ref.invalidate(maintenanceLogsByDeviceProvider(widget.device.id));
                   ref.invalidate(photosByDeviceProvider(widget.device.id));
@@ -220,7 +216,13 @@ class _DeviceMaintenanceScreenState extends ConsumerState<DeviceMaintenanceScree
 
                   if (dialogContext.mounted) Navigator.pop(dialogContext);
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تسجيل الصيانة بنجاح')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'تم تسجيل الصيانة بنجاح. ${notificationResult.message}',
+                      ),
+                    ),
+                  );
                 } catch (e) {
                   setState(() => isSaving = false);
                   if (!context.mounted) return;

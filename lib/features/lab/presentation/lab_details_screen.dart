@@ -5,7 +5,6 @@ import 'dart:io';
 import '../../../core/models/lab.dart';
 import '../../../core/models/device.dart';
 import '../../../core/theme/glassmorphism.dart';
-import '../../../core/services/notification_service.dart';
 import '../../device/data/device_repository.dart';
 import '../../device/presentation/add_device_screen.dart';
 import '../../../core/widgets/global_footer.dart';
@@ -274,7 +273,6 @@ class _LabDetailsScreenState extends ConsumerState<LabDetailsScreen> {
     if (result == true) {
       try {
         await ref.read(deviceRepositoryProvider).deleteDevice(device.id);
-        NotificationService().cancelDeviceNotifications(device.id);
         ref.invalidate(devicesByLabProvider(widget.lab.id));
         ref.invalidate(analyticsProvider);
         ref.invalidate(phoneRecordsProvider);
