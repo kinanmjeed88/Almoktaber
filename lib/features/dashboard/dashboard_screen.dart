@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:isar/isar.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'package:file_picker/file_picker.dart';
@@ -14,7 +13,6 @@ import '../../core/services/backup_service.dart';
 import "../phone_directory/presentation/phone_directory_screen.dart";
 import '../phone_directory/data/phone_directory_repository.dart';
 import '../../core/providers/db_provider.dart';
-import '../../core/models/device.dart';
 import '../../core/widgets/global_footer.dart';
 import '../device/data/device_repository.dart';
 import '../photo/data/photo_repository.dart';
@@ -64,6 +62,37 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     }
   }
 
+  Future<bool?> _confirmBackupImport(
+    BuildContext context,
+    BackupPreview preview,
+  ) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('معاينة النسخة الاحتياطية'),
+        content: Text(
+          'ستستبدل هذه النسخة البيانات الحالية بعد أخذ نسخة استرجاع تلقائية.\\n\\n'
+          'المختبرات: ${preview.labCount}\\n'
+          'الأجهزة: ${preview.deviceCount}\\n'
+          'سجلات الصيانة: ${preview.logCount}\\n'
+          'الصور: ${preview.photoCount} (${preview.imageCount} داخل الملف)\\n'
+          'سجلات دليل الهاتف: ${preview.phoneRecordCount}\\n'
+          'إصدار المخطط: ${preview.schemaVersion}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('استبدال البيانات'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -105,24 +134,29 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     try {
                       final result = await FilePicker.platform.pickFiles(
                         type: FileType.custom,
-                        allowedExtensions: ['json'],
+                        allowedExtensions: ['zip'],
                       );
                       if (result != null && result.files.single.path != null) {
+                        final isar = ref.read(isarProvider);
+                        final backupService = BackupService(isar);
+                        final backupPath = result.files.single.path!;
+                        final preview = await backupService.inspectBackup(
+                          backupPath,
+                        );
+                        if (!context.mounted) return;
+
+                        final confirmed = await _confirmBackupImport(
+                          context,
+                          preview,
+                        );
+                        if (confirmed != true || !context.mounted) return;
+
                         setState(() {
                           _isRestoring = true;
                         });
-                        final isar = ref.read(isarProvider);
-                        final imported = await BackupService(
-                          isar,
-                        ).importData(result.files.single.path!);
-                        if (!imported) {
-                          throw StateError('ملف النسخة الاحتياطية غير موجود.');
-                        }
-
-                        final rescheduleResult = await NotificationService()
-                            .rescheduleMaintenanceNotifications(
-                              await isar.devices.where().findAll(),
-                            );
+                        final importResult = await backupService.importData(
+                          backupPath,
+                        );
 
                         ref.invalidate(labsProvider);
                         ref.invalidate(analyticsProvider);
@@ -135,9 +169,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(rescheduleResult.userMessage),
-                            ),
+                            SnackBar(content: Text(importResult.userMessage)),
                           );
                         }
                       }
