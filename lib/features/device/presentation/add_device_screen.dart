@@ -110,7 +110,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
     if (_isSaving) return;
     if (_formKey.currentState!.validate()) {
       setState(() => _isSaving = true);
-      NotificationScheduleResult? notificationResult;
+      late final NotificationScheduleResult notificationResult;
       try {
         if (widget.device != null) {
           widget.device!.name = _nameController.text;
@@ -144,8 +144,8 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
                     ? _existingPhoto
                     : null,
               );
-          if (!notificationResult!.isSuccess) {
-            throw StateError(notificationResult!.message);
+          if (!notificationResult.isSuccess) {
+            throw StateError(notificationResult.message);
           }
 
         } else {
@@ -176,8 +176,8 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
           notificationResult = await ref
               .read(deviceRepositoryProvider)
               .addDeviceWithPhoto(newDevice, widget.lab, newPhoto);
-          if (!notificationResult!.isSuccess) {
-            throw StateError(notificationResult!.message);
+          if (!notificationResult.isSuccess) {
+            throw StateError(notificationResult.message);
           }
         }
 
@@ -191,7 +191,7 @@ class _AddDeviceScreenState extends ConsumerState<AddDeviceScreen> {
         if (mounted) {
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('تم الحفظ بنجاح. ${notificationResult!.message}')),
+            SnackBar(content: Text('تم الحفظ بنجاح. ${notificationResult.message}')),
           );
         }
       } catch (e) {
