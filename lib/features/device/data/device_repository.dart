@@ -5,6 +5,7 @@ import 'package:isar/isar.dart';
 
 import '../../../core/models/device.dart';
 import '../../../core/models/lab.dart';
+import '../../../core/models/maintenance_log.dart';
 import '../../../core/models/phone_record.dart';
 import '../../../core/models/photo_record.dart';
 import '../../../core/providers/db_provider.dart';

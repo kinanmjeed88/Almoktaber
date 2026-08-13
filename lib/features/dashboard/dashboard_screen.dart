@@ -12,6 +12,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/services/backup_service.dart';
 import "../phone_directory/presentation/phone_directory_screen.dart";
 import '../../core/providers/db_provider.dart';
+import '../../core/models/device.dart';
 import '../../core/widgets/global_footer.dart';
 import '../device/data/device_repository.dart';
 import '../photo/data/photo_repository.dart';

@@ -369,8 +369,8 @@ class NotificationService {
     }
   }
 
-  static const AndroidNotificationDetails _warningDetails =
-      AndroidNotificationDetails(
+  static const NotificationDetails _warningDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
     'maintenance_warning_channel_v2',
     'تنبيهات اقتراب الصيانة',
     channelDescription: 'تنبيهات مبكرة لمواعيد صيانة الأجهزة',
@@ -380,10 +380,11 @@ class NotificationService {
     enableVibration: true,
     icon: _notificationIcon,
     category: AndroidNotificationCategory.event,
+    ),
   );
 
-  static const AndroidNotificationDetails _maintenanceDetails =
-      AndroidNotificationDetails(
+  static const NotificationDetails _maintenanceDetails = NotificationDetails(
+    android: AndroidNotificationDetails(
     'maintenance_channel_v2',
     'تذكيرات الصيانة',
     channelDescription: 'تذكيرات مواعيد صيانة الأجهزة',
@@ -393,6 +394,7 @@ class NotificationService {
     enableVibration: true,
     icon: _notificationIcon,
     category: AndroidNotificationCategory.event,
+    ),
   );
 }
 
