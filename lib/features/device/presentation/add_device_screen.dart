@@ -12,7 +12,7 @@ import '../../../core/models/device.dart';
 import '../../../core/models/lab.dart';
 import '../data/device_repository.dart';
 import '../../../features/dashboard/analytics_screen.dart';
-import '../../phone_directory/presentation/phone_directory_screen.dart';
+import '../../phone_directory/data/phone_directory_repository.dart';
 
 class AddDeviceScreen extends ConsumerStatefulWidget {
   final Lab lab;

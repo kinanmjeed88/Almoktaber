@@ -2,19 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import "package:isar/isar.dart";
-
 import '../../../core/models/phone_record.dart';
-import '../../../core/providers/db_provider.dart';
 import '../../../core/theme/glassmorphism.dart';
 import '../../../core/widgets/global_footer.dart';
-
-final phoneRecordsProvider = FutureProvider<List<PhoneRecord>>((ref) async {
-  final isar = ref.watch(isarProvider);
-  // Watch for any changes
-  ref.watch(refreshProvider);
-  return await isar.phoneRecords.where().findAll();
-});
+import '../data/phone_directory_repository.dart';
 
 final phoneSearchQueryProvider = StateProvider<String>((ref) => '');
 
@@ -22,84 +13,113 @@ class PhoneDirectoryScreen extends ConsumerStatefulWidget {
   const PhoneDirectoryScreen({super.key});
 
   @override
-  ConsumerState<PhoneDirectoryScreen> createState() => _PhoneDirectoryScreenState();
+  ConsumerState<PhoneDirectoryScreen> createState() =>
+      _PhoneDirectoryScreenState();
 }
 
 class _PhoneDirectoryScreenState extends ConsumerState<PhoneDirectoryScreen> {
   int _sortColumnIndex = 0;
   bool _isAscending = true;
 
-  void _onSort(int columnIndex, bool ascending, List<PhoneRecord> data, WidgetRef ref) {
+  void _onSort(int columnIndex, bool ascending) {
     setState(() {
       _sortColumnIndex = columnIndex;
       _isAscending = ascending;
     });
   }
 
+  void _refresh() {
+    ref.read(phoneDirectoryRefreshProvider.notifier).state++;
+  }
+
   @override
   Widget build(BuildContext context) {
     final phoneRecordsAsync = ref.watch(phoneRecordsProvider);
+    final conflictsAsync = ref.watch(phoneDirectoryConflictsProvider);
     final searchQuery = ref.watch(phoneSearchQueryProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('دليل الهواتف'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('دليل الهواتف'), centerTitle: true),
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Theme.of(context).colorScheme.surface, Theme.of(context).colorScheme.surface.withValues(alpha: 0.8)],
+            colors: [
+              Theme.of(context).colorScheme.surface,
+              Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
+            ],
           ),
         ),
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.all(16),
               child: GlassMorphism(
                 child: TextField(
-                  onChanged: (value) => ref.read(phoneSearchQueryProvider.notifier).state = value,
+                  onChanged: (value) =>
+                      ref.read(phoneSearchQueryProvider.notifier).state = value,
                   decoration: InputDecoration(
                     hintText: 'البحث عن جهة، هاتف أو محافظة...',
-                    prefixIcon: Icon(Icons.search, color: Theme.of(context).colorScheme.onSurface),
+                    prefixIcon: Icon(
+                      Icons.search,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                     border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    hintStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5)),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    hintStyle: TextStyle(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
                   ),
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
+            ),
+            conflictsAsync.when(
+              data: (report) => report.hasConflicts
+                  ? _ConflictBanner(report: report)
+                  : const SizedBox.shrink(),
+              loading: () => const SizedBox.shrink(),
+              error: (_, _) => const SizedBox.shrink(),
             ),
             Expanded(
               child: phoneRecordsAsync.when(
                 data: (records) {
-                  var filteredRecords = records.where((record) {
-                    final query = searchQuery.toLowerCase();
+                  final query = searchQuery.trim().toLowerCase();
+                  final filteredRecords = records.where((record) {
+                    if (query.isEmpty) return true;
                     return record.labName.toLowerCase().contains(query) ||
-                           record.phoneNumber.toLowerCase().contains(query) ||
-                           record.province.toLowerCase().contains(query);
+                        record.phoneNumber.toLowerCase().contains(query) ||
+                        record.province.toLowerCase().contains(query) ||
+                        record.source.toLowerCase().contains(query);
                   }).toList();
 
-                  if (filteredRecords.isEmpty) {
-                    return const Center(child: Text('لا توجد سجلات مطابقة', style: TextStyle(fontSize: 18)));
-                  }
-
-                  // Sorting logic
                   filteredRecords.sort((a, b) {
-                    int compareResult = 0;
-                    if (_sortColumnIndex == 1) {
-                      compareResult = a.labName.compareTo(b.labName);
-                    } else if (_sortColumnIndex == 2) {
-                      compareResult = a.phoneNumber.compareTo(b.phoneNumber);
-                    } else if (_sortColumnIndex == 3) {
-                      compareResult = a.province.compareTo(b.province);
-                    } else {
-                       compareResult = a.id.compareTo(b.id);
-                    }
-                    return _isAscending ? compareResult : -compareResult;
+                    final comparison = switch (_sortColumnIndex) {
+                      1 => a.labName.compareTo(b.labName),
+                      2 => a.phoneNumber.compareTo(b.phoneNumber),
+                      3 => a.province.compareTo(b.province),
+                      4 => a.source.compareTo(b.source),
+                      _ => a.id.compareTo(b.id),
+                    };
+                    return _isAscending ? comparison : -comparison;
                   });
+
+                  if (filteredRecords.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'لا توجد سجلات مطابقة',
+                        style: TextStyle(fontSize: 18),
+                      ),
+                    );
+                  }
 
                   return SingleChildScrollView(
                     scrollDirection: Axis.vertical,
@@ -110,46 +130,111 @@ class _PhoneDirectoryScreenState extends ConsumerState<PhoneDirectoryScreen> {
                         sortAscending: _isAscending,
                         columns: [
                           DataColumn(
-                            label: const Text('التسلسل', style: TextStyle(fontWeight: FontWeight.bold)),
-                            onSort: (columnIndex, ascending) => _onSort(columnIndex, ascending, filteredRecords, ref),
+                            label: const Text('التسلسل'),
+                            onSort: _onSort,
                           ),
                           DataColumn(
-                            label: const Text('اسم المختبر/الجهة', style: TextStyle(fontWeight: FontWeight.bold)),
-                            onSort: (columnIndex, ascending) => _onSort(columnIndex, ascending, filteredRecords, ref),
+                            label: const Text('اسم المختبر/الجهة'),
+                            onSort: _onSort,
                           ),
                           DataColumn(
-                            label: const Text('رقم الهاتف', style: TextStyle(fontWeight: FontWeight.bold)),
-                            onSort: (columnIndex, ascending) => _onSort(columnIndex, ascending, filteredRecords, ref),
+                            label: const Text('رقم الهاتف'),
+                            onSort: _onSort,
                           ),
                           DataColumn(
-                            label: const Text('المحافظة', style: TextStyle(fontWeight: FontWeight.bold)),
-                            onSort: (columnIndex, ascending) => _onSort(columnIndex, ascending, filteredRecords, ref),
+                            label: const Text('المحافظة'),
+                            onSort: _onSort,
                           ),
+                          DataColumn(
+                            label: const Text('المصدر'),
+                            onSort: _onSort,
+                          ),
+                          const DataColumn(label: Text('الحالة')),
+                          const DataColumn(label: Text('إجراءات')),
                         ],
                         rows: filteredRecords.asMap().entries.map((entry) {
-                          int index = entry.key;
-                          PhoneRecord record = entry.value;
+                          final index = entry.key;
+                          final record = entry.value;
+                          final isManual = record.source == 'manual';
                           return DataRow(
+                            color: record.orphaned
+                                ? WidgetStatePropertyAll(
+                                    Colors.orange.withValues(alpha: 0.12),
+                                  )
+                                : null,
                             cells: [
                               DataCell(Text('${index + 1}')),
                               DataCell(Text(record.labName)),
                               DataCell(
                                 InkWell(
                                   onTap: () {
-                                    Clipboard.setData(ClipboardData(text: record.phoneNumber));
-                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم نسخ رقم الهاتف')));
+                                    Clipboard.setData(
+                                      ClipboardData(text: record.phoneNumber),
+                                    );
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('تم نسخ رقم الهاتف'),
+                                      ),
+                                    );
                                   },
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(record.phoneNumber, style: const TextStyle(color: Colors.blue, decoration: TextDecoration.underline)),
+                                      Text(
+                                        record.phoneNumber,
+                                        style: const TextStyle(
+                                          color: Colors.blue,
+                                          decoration: TextDecoration.underline,
+                                        ),
+                                      ),
                                       const SizedBox(width: 4),
-                                      const Icon(Icons.copy, size: 16, color: Colors.blue),
+                                      const Icon(
+                                        Icons.copy,
+                                        size: 16,
+                                        color: Colors.blue,
+                                      ),
                                     ],
                                   ),
                                 ),
                               ),
                               DataCell(Text(record.province)),
+                              DataCell(Text(isManual ? 'يدوي' : 'من جهاز')),
+                              DataCell(
+                                Text(
+                                  record.orphaned ? 'يتيم' : 'نشط',
+                                  style: TextStyle(
+                                    color: record.orphaned
+                                        ? Colors.orange
+                                        : Colors.green,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.edit),
+                                      tooltip: isManual
+                                          ? 'تعديل السجل'
+                                          : 'السجل مرتبط بجهاز',
+                                      onPressed: isManual
+                                          ? () => _showRecordDialog(record)
+                                          : null,
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete_outline),
+                                      tooltip: isManual
+                                          ? 'حذف السجل'
+                                          : 'السجل مرتبط بجهاز',
+                                      onPressed: isManual
+                                          ? () => _confirmDelete(record)
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           );
                         }).toList(),
@@ -158,7 +243,7 @@ class _PhoneDirectoryScreenState extends ConsumerState<PhoneDirectoryScreen> {
                   );
                 },
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, st) => Center(child: Text('خطأ: $e')),
+                error: (error, _) => Center(child: Text('خطأ: $error')),
               ),
             ),
           ],
@@ -166,60 +251,154 @@ class _PhoneDirectoryScreenState extends ConsumerState<PhoneDirectoryScreen> {
       ),
       bottomNavigationBar: const GlobalFooter(),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _showAddRecordDialog(context, ref),
+        onPressed: () => _showRecordDialog(null),
         tooltip: 'إضافة جهة جديدة',
         child: const Icon(Icons.add),
       ),
     );
   }
 
-  void _showAddRecordDialog(BuildContext context, WidgetRef ref) {
-    final nameController = TextEditingController();
-    final phoneController = TextEditingController();
-    final provinceController = TextEditingController();
+  Future<void> _showRecordDialog(PhoneRecord? record) async {
+    final nameController = TextEditingController(text: record?.labName ?? '');
+    final phoneController = TextEditingController(
+      text: record?.phoneNumber ?? '',
+    );
+    final provinceController = TextEditingController(
+      text: record?.province ?? '',
+    );
+    final isEditing = record != null;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('إضافة جهة جديدة'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(autofocus: true, controller: nameController, decoration: const InputDecoration(labelText: 'الاسم/الجهة')),
-            TextField(controller: phoneController, decoration: const InputDecoration(labelText: 'رقم الهاتف'), keyboardType: TextInputType.phone),
-            TextField(controller: provinceController, decoration: const InputDecoration(labelText: 'المحافظة')),
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(isEditing ? 'تعديل سجل يدوي' : 'إضافة جهة جديدة'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                autofocus: true,
+                controller: nameController,
+                decoration: const InputDecoration(labelText: 'الاسم/الجهة'),
+              ),
+              TextField(
+                controller: phoneController,
+                decoration: const InputDecoration(labelText: 'رقم الهاتف'),
+                keyboardType: TextInputType.phone,
+              ),
+              TextField(
+                controller: provinceController,
+                decoration: const InputDecoration(labelText: 'المحافظة'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  final repository = ref.read(phoneDirectoryRepositoryProvider);
+                  if (isEditing) {
+                    await repository.updateManualRecord(
+                      id: record.id,
+                      labName: nameController.text,
+                      phoneNumber: phoneController.text,
+                      province: provinceController.text,
+                    );
+                  } else {
+                    await repository.createManualRecord(
+                      labName: nameController.text,
+                      phoneNumber: phoneController.text,
+                      province: provinceController.text,
+                    );
+                  }
+                  if (!dialogContext.mounted) return;
+                  Navigator.pop(dialogContext);
+                  _refresh();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        isEditing ? 'تم تعديل السجل' : 'تمت إضافة السجل',
+                      ),
+                    ),
+                  );
+                } catch (error) {
+                  if (!dialogContext.mounted) return;
+                  ScaffoldMessenger.of(
+                    dialogContext,
+                  ).showSnackBar(SnackBar(content: Text('$error')));
+                }
+              },
+              child: const Text('حفظ'),
+            ),
           ],
         ),
+      );
+    } finally {
+      nameController.dispose();
+      phoneController.dispose();
+      provinceController.dispose();
+    }
+  }
+
+  Future<void> _confirmDelete(PhoneRecord record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف سجل الهاتف'),
+        content: Text('هل تريد حذف سجل ${record.labName}؟'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
           ElevatedButton(
-            onPressed: () async {
-              if (nameController.text.isNotEmpty && phoneController.text.isNotEmpty && provinceController.text.isNotEmpty) {
-                try {
-                  final isar = ref.read(isarProvider);
-                  final newRecord = PhoneRecord(
-                    labName: nameController.text,
-                    phoneNumber: phoneController.text,
-                    province: provinceController.text,
-                  );
-                  await isar.writeTxn(() async {
-                    await isar.phoneRecords.put(newRecord);
-                  });
-                  ref.invalidate(phoneRecordsProvider);
-                  if (context.mounted) {
-                    Navigator.pop(context);
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تمت الإضافة بنجاح')));
-                  }
-                } catch (e) {
-                  if (context.mounted) {
-                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('حدث خطأ: $e')));
-                  }
-                }
-              }
-            },
-            child: const Text('حفظ'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حذف'),
           ),
         ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await ref.read(phoneDirectoryRepositoryProvider).deleteRecord(record.id);
+      _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('تم حذف السجل')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$error')));
+    }
+  }
+}
+
+class _ConflictBanner extends StatelessWidget {
+  final PhoneDirectoryConflictReport report;
+
+  const _ConflictBanner({required this.report});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Card(
+        color: Colors.orange.withValues(alpha: 0.14),
+        child: ListTile(
+          leading: const Icon(Icons.warning_amber, color: Colors.orange),
+          title: const Text('توجد سجلات تحتاج إلى مراجعة'),
+          subtitle: Text(
+            '${report.orphanedRecords.length} سجل يتيم و${report.duplicateGroups.length} مجموعة تعارض.',
+          ),
+        ),
       ),
     );
   }

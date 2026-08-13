@@ -12,7 +12,7 @@ import '../../maintenance/presentation/device_maintenance_screen.dart';
 import '../../../features/dashboard/analytics_screen.dart';
 import '../../photo/data/photo_repository.dart';
 import '../../photo/presentation/full_screen_image_viewer.dart';
-import '../../../features/phone_directory/presentation/phone_directory_screen.dart';
+import '../../../features/phone_directory/data/phone_directory_repository.dart';
 import '../../../core/services/export_service.dart';
 
 final devicesSearchQueryProvider = StateProvider.family<String, int>(

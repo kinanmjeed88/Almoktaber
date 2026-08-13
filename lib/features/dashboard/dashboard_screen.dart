@@ -12,6 +12,7 @@ import '../../core/theme/glassmorphism.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/backup_service.dart';
 import "../phone_directory/presentation/phone_directory_screen.dart";
+import '../phone_directory/data/phone_directory_repository.dart';
 import '../../core/providers/db_provider.dart';
 import '../../core/models/device.dart';
 import '../../core/widgets/global_footer.dart';
@@ -79,7 +80,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 await BackupService(isar).exportData();
               } catch (e) {
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ في التصدير: $e')));
+                  ScaffoldMessenger.of(
+                    context,
+                  ).showSnackBar(SnackBar(content: Text('خطأ في التصدير: $e')));
                 }
               }
             },
@@ -109,15 +112,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           _isRestoring = true;
                         });
                         final isar = ref.read(isarProvider);
-                        final imported = await BackupService(isar).importData(result.files.single.path!);
+                        final imported = await BackupService(
+                          isar,
+                        ).importData(result.files.single.path!);
                         if (!imported) {
                           throw StateError('ملف النسخة الاحتياطية غير موجود.');
                         }
 
                         final rescheduleResult = await NotificationService()
                             .rescheduleMaintenanceNotifications(
-                          await isar.devices.where().findAll(),
-                        );
+                              await isar.devices.where().findAll(),
+                            );
 
                         ref.invalidate(labsProvider);
                         ref.invalidate(analyticsProvider);
@@ -130,13 +135,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(rescheduleResult.userMessage)),
+                            SnackBar(
+                              content: Text(rescheduleResult.userMessage),
+                            ),
                           );
                         }
                       }
                     } catch (e) {
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ في الاستعادة: $e')));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('خطأ في الاستعادة: $e')),
+                        );
                       }
                     } finally {
                       if (mounted) {
@@ -151,9 +160,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ),
       bottomNavigationBar: const GlobalFooter(),
       body: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-        ),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surface),
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
@@ -161,33 +168,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const SizedBox(height: 16),
             Expanded(
               child: GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          children: [
-            _buildGridItem(
-              context,
-              title: 'المختبرات والأجهزة',
-              icon: Icons.science,
-              color: Theme.of(context).colorScheme.primary,
-              screen: const LabsScreen(),
-            ),
-            _buildGridItem(
-              context,
-              title: 'الإحصائيات',
-              icon: Icons.analytics,
-              color: Theme.of(context).colorScheme.primary,
-              screen: const AnalyticsScreen(),
-            ),
-            _buildGridItem(
-              context,
-              title: 'دليل الهواتف',
-              icon: Icons.contact_phone_rounded,
-              color: Theme.of(context).colorScheme.primary,
-              screen: const PhoneDirectoryScreen(),
-            ),
-          ],
-        ),
+                crossAxisCount: 2,
+                crossAxisSpacing: 16,
+                mainAxisSpacing: 16,
+                children: [
+                  _buildGridItem(
+                    context,
+                    title: 'المختبرات والأجهزة',
+                    icon: Icons.science,
+                    color: Theme.of(context).colorScheme.primary,
+                    screen: const LabsScreen(),
+                  ),
+                  _buildGridItem(
+                    context,
+                    title: 'الإحصائيات',
+                    icon: Icons.analytics,
+                    color: Theme.of(context).colorScheme.primary,
+                    screen: const AnalyticsScreen(),
+                  ),
+                  _buildGridItem(
+                    context,
+                    title: 'دليل الهواتف',
+                    icon: Icons.contact_phone_rounded,
+                    color: Theme.of(context).colorScheme.primary,
+                    screen: const PhoneDirectoryScreen(),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -195,10 +202,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _buildGridItem(BuildContext context, {required String title, required IconData icon, required Color color, required Widget screen}) {
+  Widget _buildGridItem(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required Color color,
+    required Widget screen,
+  }) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(context, MaterialPageRoute(builder: (context) => screen));
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => screen),
+        );
       },
       child: GlassMorphism(
         color: color.withValues(alpha: 0.5),
@@ -207,7 +223,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           children: [
             Icon(icon, size: 50, color: Colors.white),
             const SizedBox(height: 10),
-            Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
           ],
         ),
       ),
